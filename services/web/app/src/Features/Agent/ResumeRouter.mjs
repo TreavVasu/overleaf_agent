@@ -23,7 +23,7 @@ const schema = z.object({
   })
 })
 
-function newName(folder, title) {
+export function newName(folder, title) {
   const base = title.replace(/\.tex$/i, '').replace(/[^\p{L}\p{N}._ -]+/gu,'-').replace(/^[. -]+|[. -]+$/g,'').trim() || 'Resume'
   const taken = new Set([...folder.docs,...folder.fileRefs,...folder.folders].map(f=>f.name.toLowerCase()))
   let name = base + '.tex'
@@ -35,7 +35,7 @@ async function draft(accounts, user, projectId, body, signal) {
   const contexts = body.contexts.map(({id,revision})=>{
     const row = accounts.contexts.get(user,id)
     if(!row || row.revision !== revision) throw new AgentError('A selected context changed. Reopen the Agent and select it again.',409)
-    return {title:row.title, text:row.text}
+    return row.group ? {group:row.group, title:row.title, text:row.text} : {title:row.title, text:row.text}
   })
   if (!contexts.length && !body.message) throw new AgentError('Choose a context or tell the agent about yourself.')
   const options = {project_id:projectId, element_id:body.templateId, type:'docs'}
@@ -50,6 +50,8 @@ async function draft(accounts, user, projectId, body, signal) {
   if(credential.status !== 'ready') throw new AgentError('This key is missing, expired or unavailable. Check your API settings.',409)
   const response = await requestResume(credential,body.model,resumeInstructions,data,signal)
   const source = renderResume(parts, response)
+  // The model worked, so offer it first next time.
+  accounts.models?.add(user, body.keyId, 'chat', body.model)
   // A project or permission may have changed during the provider request.
   const {folder} = await ProjectLocator.promises.findElement(options)
   return {folderId:folder._id.toString(),name:newName(folder,body.title),lines:source.split('\n')}

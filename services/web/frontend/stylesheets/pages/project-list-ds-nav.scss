@@ -662,7 +662,180 @@ body {
 
 .agent-user-contexts {
   margin-top: var(--spacing-08);
-  padding: var(--spacing-06);
-  border: 1px solid var(--border-divider-themed, var(--border-divider));
-  border-radius: var(--border-radius-medium, 8px);
+  padding: var(--spacing-07);
+  border: 1px solid var(--border-divider-themed);
+  border-radius: var(--border-radius-large);
+  background: var(--bg-secondary-themed);
+  color: var(--content-primary-themed);
+}
+
+.agent-user-contexts-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-05);
+}
+
+.agent-user-contexts-intro {
+  flex: 1 1 320px;
+  max-width: 640px;
+
+  p {
+    color: var(--content-secondary-themed);
+  }
+}
+
+.agent-user-contexts-count {
+  display: inline-block;
+  margin-left: var(--spacing-03);
+  padding: 0 var(--spacing-03);
+  border-radius: var(--border-radius-full);
+  background: var(--bg-tertiary-themed);
+  font-size: var(--font-size-02);
+  font-weight: normal;
+  vertical-align: middle;
+}
+
+.agent-user-contexts-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-03);
+}
+
+.agent-user-contexts-empty {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-05);
+  margin-top: var(--spacing-06);
+  padding: var(--spacing-07);
+  border: 1px dashed var(--border-divider-themed);
+  border-radius: var(--border-radius-medium);
+  color: var(--content-secondary-themed);
+}
+
+.agent-user-contexts-empty-icon {
+  font-size: 2rem;
+}
+
+.agent-context-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--spacing-05);
+  margin: var(--spacing-06) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-context-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-03);
+  min-width: 0;
+  padding: var(--spacing-05);
+  border: 1px solid var(--border-divider-themed);
+  border-radius: var(--border-radius-medium);
+  background: var(--bg-primary-themed);
+  transition: box-shadow 0.15s ease;
+
+  &:hover,
+  &:focus-within {
+    box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+  }
+}
+
+.agent-context-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-03);
+}
+
+.agent-context-card-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--border-radius-medium);
+  background: var(--bg-accent-03, var(--bg-tertiary-themed));
+  color: var(--content-positive, var(--content-primary-themed));
+}
+
+.agent-context-card-preview {
+  display: -webkit-box;
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  color: var(--content-secondary-themed);
+  font-size: var(--font-size-02);
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+}
+
+.agent-context-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-02);
+  padding-top: var(--spacing-03);
+  border-top: 1px solid var(--border-divider-themed);
+  color: var(--content-secondary-themed);
+}
+
+.agent-context-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-02);
+  margin-top: var(--spacing-03);
+}
+
+.agent-context-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-01);
+  padding: var(--spacing-01) var(--spacing-04);
+  border: 1px solid var(--border-divider-themed);
+  border-radius: var(--border-radius-full);
+  background: transparent;
+  color: inherit;
+  font-size: var(--font-size-02);
+
+  .material-symbols {
+    font-size: 1rem;
+  }
+
+  &:hover,
+  &[aria-pressed='true'] {
+    background: var(--bg-tertiary-themed);
+  }
+}
+
+.agent-context-textarea {
+  font-size: var(--font-size-02);
+  line-height: 1.5;
+}
+
+.agent-context-group {
+  margin-top: var(--spacing-07);
+
+  .agent-context-grid {
+    margin-top: var(--spacing-04);
+  }
+}
+
+.agent-context-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-03);
+  padding-bottom: var(--spacing-03);
+  border-bottom: 1px solid var(--border-divider-themed);
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-03);
+  }
 }

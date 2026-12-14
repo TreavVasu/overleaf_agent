@@ -6,6 +6,7 @@ import OLFormControl from '@/shared/components/ol/ol-form-control'
 import OLFormLabel from '@/shared/components/ol/ol-form-label'
 import OLFormSelect from '@/shared/components/ol/ol-form-select'
 import { apiKeysPath, notifyApiKeysChanged, useApiKeys } from './use-api-keys'
+import KeyModels from './key-models'
 
 export default function ApiKeySettings() {
   const { keys, failed, refresh } = useApiKeys()
@@ -188,6 +189,7 @@ export default function ApiKeySettings() {
                   Remove
                 </OLButton>
               )}
+              <KeyModels apiKey={key} />
             </li>
           ))}
         </ul>

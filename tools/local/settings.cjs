@@ -5,6 +5,8 @@ module.exports = {
     dumpFolder: process.env.DUMP_FOLDER,
   },
   clsi: { serveOutputFiles: true, optimisePdf: false },
+  // Set when the site is served over HTTPS, as in a deployment.
+  secureCookie: process.env.OVERLEAF_SECURE_COOKIE === 'true',
   apis: { clsi: { downloadHost: 'http://127.0.0.1:3013' } },
 }
 

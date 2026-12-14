@@ -190,6 +190,7 @@
     "local:setup": "CYPRESS_INSTALL_BINARY=0 corepack yarn install --immutable && node tools/local/tex.mjs",
     "local": "node tools/local/cli.mjs",
     "local:test": "node --require ./.pnp.cjs --import ./.pnp.register.mjs --test tools/local/*.test.mjs && corepack yarn workspace @overleaf/clsi run test:unit:_run --run --maxWorkers=4",
+    "local:backup": "node --require ./.pnp.cjs --import ./.pnp.register.mjs tools/local/backup.mjs",
     "local:smoke": "node --require ./.pnp.cjs --import ./.pnp.register.mjs tools/local/smoke.mjs",
     "format": "prettier --cache --cache-location ./.cache/prettier/.prettier-cache --check",
     "format:fix": "prettier --cache --cache-location ./.cache/prettier/.prettier-cache --write --check",

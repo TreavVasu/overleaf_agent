@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto'
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -13,6 +14,7 @@ import { LocalNoSqlDb } from '@lossless.org/nosqldb'
 import Redis from 'ioredis'
 import { MongoClient } from 'mongodb'
 import { ValkeyServer } from 'valkey-wasm'
+import { loadDocuments, pendingDocuments } from './backup.mjs'
 
 // Mongoose disables autoIndex. Establish the constraints used by the CE
 // account, project and history writers on a fresh local database.
@@ -123,6 +125,13 @@ export async function openStorage(directory, onEngineExit) {
     const uri =
       connectionUri +
       '/sharelatex?directConnection=true&serverSelectionTimeoutMS=5000'
+    // A restored backup leaves its documents here to import once.
+    const pending = join(directory, pendingDocuments)
+    if (existsSync(pending)) {
+      const count = await loadDocuments(uri, pending)
+      rmSync(pending)
+      console.log(`Restored ${count} documents from the backup.`)
+    }
     await initializeCollections(uri)
     db = openState(directory)
     const { secret } = db.prepare('SELECT secret FROM instance').get()
@@ -168,6 +177,11 @@ export async function openStorage(directory, onEngineExit) {
       client,
       port: cache.port,
       checkpoint,
+      // A consistent copy of the instance secret and the saved cache.
+      async copyState(filename) {
+        await checkpoint()
+        db.prepare('VACUUM INTO ?').run(filename)
+      },
       secret(name) {
         return createHmac('sha256', secret).update(name).digest('base64url')
       },

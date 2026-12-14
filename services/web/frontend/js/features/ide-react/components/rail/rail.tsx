@@ -9,6 +9,7 @@ import {
 import FileTreeOutlinePanel from '@/features/file-tree/components/file-tree-outline-panel'
 import ChatPane from '@/features/chat/components/chat-pane'
 import AgentPanel from '@/features/agent/agent-panel'
+import MatchPanel from '@/features/agent/match-panel'
 import ChatIndicator from '@/features/chat/components/chat-indicator'
 import getMeta from '@/utils/meta'
 import classNames from 'classnames'
@@ -145,6 +146,14 @@ export const RailLayout = () => {
         icon: 'smart_toy',
         component: <AgentPanel />,
         title: 'Agent',
+        hide: !localApiKeys || isRestrictedTokenMember,
+        disabled: view !== 'editor',
+      },
+      {
+        key: 'match',
+        icon: 'find_in_page',
+        component: <MatchPanel />,
+        title: 'Match report',
         hide: !localApiKeys || isRestrictedTokenMember,
         disabled: view !== 'editor',
       },

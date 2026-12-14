@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import { expressify } from '@overleaf/promise-utils'
 import { parseReq, z } from '../../infrastructure/Validation.mjs'
 import { sanitizeControlCharacters } from '../../infrastructure/Sanitize.mjs'
@@ -22,11 +22,32 @@ function error(res, status, text) {
   return res.status(status).json({ message: { type: 'error', text } })
 }
 
+// A deployment reachable by others sets OVERLEAF_SETUP_TOKEN, so that only
+// someone with the setup link (/launchpad?token=...) can become the first
+// administrator. The session remembers a valid token for the form submission.
+function allowSetup(req) {
+  const expected = process.env.OVERLEAF_SETUP_TOKEN
+  if (!expected || req.session?.localSetupAllowed) return true
+  const given = typeof req.query?.token === 'string' ? req.query.token : ''
+  const digest = value => createHash('sha256').update(value).digest()
+  if (given && timingSafeEqual(digest(given), digest(expected))) {
+    req.session.localSetupAllowed = true
+    return true
+  }
+  return false
+}
+
 async function launchpad(req, res) {
   if (await User.exists({ isAdmin: true })) {
     return res.redirect(
       SessionManager.getSessionUser(req.session) ? '/project' : '/login'
     )
+  }
+  if (!allowSetup(req)) {
+    return res
+      .status(403)
+      .type('text/plain')
+      .send('Open the setup link that includes the setup token.')
   }
   res.render('user/local-register', { firstAdmin: true })
 }
@@ -44,6 +65,9 @@ function addUserPage(req, res) {
 let creatingAdmin = false
 async function registerAdmin(req, res) {
   if (creatingAdmin) return error(res, 409, 'Setup is already in progress.')
+  if (!allowSetup(req)) {
+    return error(res, 403, 'Open the setup link that includes the setup token.')
+  }
   creatingAdmin = true
   try {
     if (await User.exists({ isAdmin: true })) {

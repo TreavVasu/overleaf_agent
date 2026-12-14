@@ -23,6 +23,7 @@ export type RailTabKey =
   | 'review-panel'
   | 'chat'
   | 'agent'
+  | 'match'
   | 'full-project-search'
   | 'dimensions'
   | 'workbench'

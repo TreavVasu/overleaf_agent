@@ -3,7 +3,26 @@ import { join, resolve } from 'node:path'
 import { texPath } from './tex.mjs'
 
 export const root = resolve(import.meta.dirname, '../..')
-export const site = 'http://127.0.0.1:3808'
+// The address people open. A deployment sets its public HTTPS URL.
+export const site = siteUrl(process.env.OVERLEAF_SITE_URL)
+
+function siteUrl(value) {
+  if (!value) return 'http://127.0.0.1:3808'
+  const url = new URL(value)
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash ||
+    url.username ||
+    url.password
+  ) {
+    throw new Error(
+      'OVERLEAF_SITE_URL must be an origin such as https://overleaf.example.com'
+    )
+  }
+  return url.origin
+}
 
 export function environments(directory, storage) {
   const base = realpathSync(directory)
@@ -53,6 +72,8 @@ export function environments(directory, storage) {
   return {
     webpack: {
       ...common,
+      // Used by the front server that replaces Webpack in a deployment.
+      OVERLEAF_FRONT_HOST: process.env.OVERLEAF_FRONT_HOST || '127.0.0.1',
       NODE_OPTIONS: common.NODE_OPTIONS + ' --max-old-space-size=5120',
       SOURCE_MAPS: process.env.SOURCE_MAPS,
     },
@@ -124,9 +145,13 @@ export function environments(directory, storage) {
       ...paths,
       ...blobs,
       PUBLIC_URL: site,
+      OVERLEAF_SECURE_COOKIE: String(site.startsWith('https:')),
       OVERLEAF_LOCAL_USERS_DB: join(base, 'users.sqlite'),
       OVERLEAF_LOCAL_API_KEY_SECRET: storage.secret('local-api-keys'),
-      OVERLEAF_LOCAL_AGENT_PROVIDERS: process.env.OVERLEAF_LOCAL_AGENT_PROVIDERS,
+      OVERLEAF_LOCAL_AGENT_PROVIDERS:
+        process.env.OVERLEAF_LOCAL_AGENT_PROVIDERS,
+      // When set, only someone with this token can create the first admin.
+      OVERLEAF_SETUP_TOKEN: process.env.OVERLEAF_SETUP_TOKEN,
       ADMIN_PRIVILEGE_AVAILABLE: 'true',
       EMAIL_CONFIRMATION_DISABLED: 'true',
       OT_JWT_AUTH_KEY: storage.secret('jwt'),

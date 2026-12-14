@@ -35,14 +35,16 @@ export function destination({provider, sdk}) {
   let name = provider.trim().toLowerCase()
   if (name === 'google gemini' || name === 'google') name = 'gemini'
   if (sdk === 'Anthropic' && ['anthropic','claude'].includes(name)) {
-    return {base:'https://api.anthropic.com/v1', model:'claude-sonnet-4-6'}
+    // Anthropic has no embeddings API.
+    return {base:'https://api.anthropic.com/v1', model:'claude-sonnet-4-6', embeddingModel:null}
   }
   if (sdk === 'Google Gemini' && name === 'gemini') {
-    return {base:'https://generativelanguage.googleapis.com/v1beta', model:'gemini-2.5-flash'}
+    return {base:'https://generativelanguage.googleapis.com/v1beta', model:'gemini-2.5-flash', embeddingModel:'gemini-embedding-001'}
   }
   if (sdk === 'OpenAI-compatible') {
     const base = chatProviders.get(name) || custom.get(name)
-    if (base) return {base, model: name === 'openai' ? 'gpt-4.1-mini' : ''}
+    const embeddingModel = {openai:'text-embedding-3-small', openrouter:'google/gemini-embedding-2', gemini:'gemini-embedding-001'}[name] ?? ''
+    if (base) return {base, model: name === 'openai' ? 'gpt-4.1-mini' : '', embeddingModel}
   }
   return null
 }
@@ -82,15 +84,54 @@ async function readResponse(response) {
   let length = 0
   for await (const chunk of response.body) {
     length += chunk.length
-    if (length > 1024 * 1024) throw new AgentError('The response was too large. Ask for a shorter resume.', 502)
+    if (length > 1024 * 1024) throw new AgentError('The provider response was too large.', 502)
     chunks.push(chunk)
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
 }
 
 export async function requestResume(credential, model, system, data, signal) {
+  const content = await send(credential, () => providerRequest(credential, model, system, data), signal)
+  if (typeof content !== 'string' || !content.trim()) throw new AgentError('The provider returned no draft. Try a different model or message.', 502)
+  return content
+}
+
+export function embeddingRequest(credential, model, texts) {
+  const target = destination(credential)
+  if (!target) throw new AgentError('Choose a supported provider and SDK in API key settings.')
+  if (target.embeddingModel === null) {
+    throw new AgentError('This provider has no embeddings API. Choose a key for OpenAI, Gemini or another provider with embeddings.')
+  }
+  const key = credential.secret.toString('utf8')
+  if (credential.sdk === 'Google Gemini') {
+    if (!/^[\w.-]+$/.test(model)) throw new AgentError('Enter a Gemini model ID without a path.')
+    return {
+      url: target.base + '/models/' + model + ':batchEmbedContents',
+      headers: {'x-goog-api-key':key},
+      body: {requests: texts.map(text => ({model:'models/' + model, content:{parts:[{text}]}}))},
+      extract: result => result.embeddings?.map(item => item.values),
+    }
+  }
+  return {
+    url: target.base + '/embeddings',
+    headers: {Authorization:'Bearer ' + key},
+    body: {model, input: texts},
+    extract: result => result.data?.slice().sort((a, b) => a.index - b.index).map(item => item.embedding),
+  }
+}
+
+export async function requestEmbeddings(credential, model, texts, signal) {
+  const vectors = await send(credential, () => embeddingRequest(credential, model, texts), signal)
+  const valid = Array.isArray(vectors) && vectors.length === texts.length && vectors.every(vector =>
+    Array.isArray(vector) && vector.length > 0 && vector.length === vectors[0].length &&
+    vector.every(Number.isFinite))
+  if (!valid) throw new AgentError('The provider returned no usable embeddings. Check the embedding model ID.', 502)
+  return vectors
+}
+
+async function send(credential, build, signal) {
   try {
-    const {url,headers,body,extract} = providerRequest(credential, model, system, data)
+    const {url,headers,body,extract} = build()
     const response = await fetch(url, {
       method:'POST', redirect:'error', signal:AbortSignal.any([signal, AbortSignal.timeout(120000)]),
       headers:{...headers,'Content-Type':'application/json'}, body:JSON.stringify(body),
@@ -105,9 +146,7 @@ export async function requestResume(credential, model, system, data, signal) {
       }[response.status]
       throw new AgentError(message || `The provider returned HTTP ${response.status}. Check your model and input size.`,502)
     }
-    const content = extract(await readResponse(response))
-    if (typeof content !== 'string' || !content.trim()) throw new AgentError('The provider returned no draft. Try a different model or message.', 502)
-    return content
+    return extract(await readResponse(response))
   } catch (err) {
     if (err instanceof AgentError) throw err
     // Never echo the provider's response, request body or credentials in logs.

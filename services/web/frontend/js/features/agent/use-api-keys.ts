@@ -10,8 +10,18 @@ export type ApiKeySummary = {
   validThrough: string | null
   expired: boolean
   // Where the server would send requests, or null for an unsupported provider.
-  destination?: { base: string; model: string } | null
+  destination?: {
+    base: string
+    model: string
+    // null when the provider has no embeddings API.
+    embeddingModel?: string | null
+  } | null
+  // Model IDs saved for this key, most recently used first.
+  models?: SavedModel[]
 }
+
+export type ModelKind = 'chat' | 'embedding'
+export type SavedModel = { id: string; kind: ModelKind; model: string }
 
 export const apiKeysPath = '/user/api-keys'
 

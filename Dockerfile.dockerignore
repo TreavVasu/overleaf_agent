@@ -1,0 +1,26 @@
+# Local data, credentials and machine-specific builds never enter the image.
+.git
+**/.env
+**/.env.*
+*.json.key
+**/service-account*.json
+.overleaf-local
+.yarn/cache
+.yarn/unplugged
+.yarn/install-state.gz
+.pnp.cjs
+.pnp.loader.mjs
+**/node_modules
+**/.cache
+server-ce
+services/git-bridge
+services/web/public/manifest.json
+services/web/public/js
+services/web/public/minjs
+services/web/public/stylesheets
+services/web/public/fonts
+services/web/public/images
+services/web/coverage
+services/web/data
+**/cypress/screenshots
+**/cypress/videos

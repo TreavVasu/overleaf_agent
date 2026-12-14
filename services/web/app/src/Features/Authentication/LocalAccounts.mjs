@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { chmodSync } from 'node:fs'
 import { LocalApiKeys } from '../Agent/LocalApiKeys.mjs'
 import { LocalContexts } from '../Agent/LocalContexts.mjs'
+import { LocalModels } from '../Agent/LocalModels.mjs'
 
 // The editor and sharing code still use email-shaped profile identifiers.
 // Map bare usernames at the boundary with the existing profile system.
@@ -59,6 +60,7 @@ export class LocalAccounts {
       ? new LocalApiKeys(this.#db, apiKeySecret)
       : null
     this.contexts = apiKeySecret ? new LocalContexts(this.#db, apiKeySecret) : null
+    this.models = apiKeySecret ? new LocalModels(this.#db) : null
     const select = `
       SELECT u.profile_id, u.username, c.password_hash
       FROM users u JOIN credentials c ON c.user_id = u.id

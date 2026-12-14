@@ -34,11 +34,11 @@ export class LocalContexts {
     this.#find = db.prepare(`SELECT id, revision, content FROM agent_contexts WHERE user_id = ${owner} AND id = ?`)
   }
 
-  #seal(user, id, revision, { title, text }) {
+  #seal(user, id, revision, { title, text, group }) {
     const iv = randomBytes(12)
     const cipher = createCipheriv('aes-256-gcm', this.#key, iv)
     cipher.setAAD(Buffer.from(`${user}:${id}:${revision}`))
-    return Buffer.concat([iv, cipher.update(JSON.stringify({title, text}), 'utf8'), cipher.final(), cipher.getAuthTag()])
+    return Buffer.concat([iv, cipher.update(JSON.stringify(group ? {group, title, text} : {title, text}), 'utf8'), cipher.final(), cipher.getAuthTag()])
   }
 
   #open(user, { id, revision, content }) {
@@ -49,10 +49,17 @@ export class LocalContexts {
     return { id, revision, ...JSON.parse(json) }
   }
 
+  // Only the owner can list their contexts, so a short preview is safe here.
   list(user) {
-    return this.#list.all(String(user)).map(row => ({
-      id: row.id, revision: row.revision, title: this.#open(user, row).title,
-    }))
+    return this.#list.all(String(user)).map(row => {
+      const { title, text, group } = this.#open(user, row)
+      const preview = text.replace(/\s+/g, ' ').trim()
+      return {
+        id: row.id, revision: row.revision, title, group: group || null,
+        preview: preview.length > 220 ? preview.slice(0, 220).trimEnd() + '…' : preview,
+        length: text.length,
+      }
+    })
   }
 
   get(user, id) {

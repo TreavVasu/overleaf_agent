@@ -7,6 +7,9 @@ import OLFormLabel from '@/shared/components/ol/ol-form-label'
 import OLFormSelect from '@/shared/components/ol/ol-form-select'
 import type { ApiKeySummary } from './use-api-keys'
 import { errorMessage, useAgentContexts } from './use-agent-contexts'
+import ContextPicker from './context-picker'
+import ModelPicker, { defaultModel } from './model-picker'
+import { saveDraftJob } from './job-store'
 
 export type TemplateOption = { id: string; path: string }
 export type DraftedDoc = { _id: string; name: string }
@@ -43,7 +46,7 @@ export default function ResumeDraftForm({
   const [title, setTitle] = useState('')
   const [titleEdited, setTitleEdited] = useState(false)
   const [message, setMessage] = useState('')
-  const [model, setModel] = useState(apiKey.destination?.model ?? '')
+  const [model, setModel] = useState(() => defaultModel(apiKey, 'chat'))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const controller = useRef<AbortController>()
@@ -55,15 +58,6 @@ export default function ResumeDraftForm({
   const suggestedTitle =
     'Resume' + (useJob && jobTitle.trim() ? ' - ' + jobTitle.trim() : '')
   const docTitle = titleEdited ? title : suggestedTitle
-
-  function toggle(id: string, checked: boolean) {
-    setSelected(previous => {
-      const next = new Set(previous)
-      if (checked) next.add(id)
-      else next.delete(id)
-      return next
-    })
-  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -101,6 +95,12 @@ export default function ResumeDraftForm({
           },
         }
       )
+      if (useJob) {
+        saveDraftJob(projectId, doc._id, {
+          title: jobTitle.trim(),
+          description: jobText.trim(),
+        })
+      }
       onCreated(doc)
     } catch (err) {
       if (controller.current?.signal.aborted) return
@@ -151,39 +151,13 @@ export default function ResumeDraftForm({
           )}
         </div>
 
-        <fieldset>
-          <legend className="form-label fs-6">Contexts</legend>
-          {failed ? (
-            <span role="alert">
-              Could not load contexts.{' '}
-              <OLButton variant="link" onClick={refresh}>
-                Retry
-              </OLButton>
-            </span>
-          ) : !contexts ? (
-            <span role="status">Loading contexts…</span>
-          ) : contexts.length === 0 ? (
-            <p className="mb-0 small">
-              No contexts yet. Add them under “Your contexts” on the{' '}
-              <a href="/project" target="_blank" rel="noopener">
-                projects page
-              </a>
-              .
-            </p>
-          ) : (
-            <div className="agent-draft-contexts">
-              {contexts.map(context => (
-                <OLFormCheckbox
-                  key={context.id}
-                  id={'agent-context-' + context.id}
-                  label={context.title}
-                  checked={selected.has(context.id)}
-                  onChange={event => toggle(context.id, event.target.checked)}
-                />
-              ))}
-            </div>
-          )}
-        </fieldset>
+        <ContextPicker
+          contexts={contexts}
+          failed={failed}
+          refresh={refresh}
+          selected={selected}
+          setSelected={setSelected}
+        />
 
         <fieldset>
           <OLFormCheckbox
@@ -251,14 +225,13 @@ export default function ResumeDraftForm({
             />
           </div>
           <div className="col-sm-5">
-            <OLFormLabel htmlFor="agent-model">Model</OLFormLabel>
-            <OLFormControl
+            <ModelPicker
               id="agent-model"
+              label="Model"
+              apiKey={apiKey}
+              kind="chat"
               value={model}
-              maxLength={150}
-              spellCheck={false}
-              placeholder="Model ID"
-              onChange={event => setModel(event.target.value)}
+              onChange={setModel}
             />
           </div>
         </div>

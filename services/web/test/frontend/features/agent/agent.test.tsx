@@ -159,6 +159,87 @@ describe('Local API keys and agent', function () {
       })
     })
 
+    it('selects and clears all contexts', async function () {
+      fetchMock.get(contextsPath, {
+        body: [
+          { id: 'c1', revision: 1, title: 'Education' },
+          { id: 'c2', revision: 1, title: 'Skills' },
+        ],
+      })
+      render(
+        <ResumeDraftForm
+          projectId="p1"
+          apiKey={key}
+          templates={templates}
+          onCreated={() => {}}
+          onCancel={() => {}}
+        />
+      )
+      const all = (await screen.findByLabelText(
+        'Select all contexts'
+      )) as HTMLInputElement
+      screen.getByText('0 of 2 selected')
+      fireEvent.click(screen.getByLabelText('Education'))
+      expect(all.indeterminate).to.be.true
+      fireEvent.click(all)
+      screen.getByText('2 of 2 selected')
+      expect((screen.getByLabelText('Skills') as HTMLInputElement).checked).to
+        .be.true
+      fireEvent.click(all)
+      screen.getByText('0 of 2 selected')
+    })
+
+    it('picks single projects or a whole group', async function () {
+      const group = 'Work - Acme'
+      fetchMock.get(contextsPath, {
+        body: [
+          { id: 'e', revision: 1, title: 'Education' },
+          { id: 'p1', revision: 1, title: 'Search API', group },
+          { id: 'p2', revision: 3, title: 'Billing revamp', group },
+        ],
+      })
+      fetchMock.post('/project/p1/agent/resume', {
+        status: 201,
+        body: { _id: 'd', name: 'Resume.tex' },
+      })
+      render(
+        <ResumeDraftForm
+          projectId="p1"
+          apiKey={key}
+          templates={templates}
+          onCreated={() => {}}
+          onCancel={() => {}}
+        />
+      )
+      const all = (await screen.findByLabelText(group)) as HTMLInputElement
+      expect(screen.queryByLabelText('Search API')).to.equal(null)
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Choose from ' + group })
+      )
+      fireEvent.click(screen.getByLabelText('Billing revamp'))
+      expect(all.checked).to.be.false
+      expect(all.indeterminate).to.be.true
+      screen.getByRole('button', { name: 'Hide ' + group, expanded: true })
+      fireEvent.click(all)
+      expect(all.checked).to.be.true
+      expect((screen.getByLabelText('Search API') as HTMLInputElement).checked)
+        .to.be.true
+      fireEvent.click(all)
+      fireEvent.click(screen.getByLabelText('Billing revamp'))
+      fireEvent.click(screen.getByLabelText('Include job description'))
+      fireEvent.click(screen.getByRole('button', { name: 'Draft resume' }))
+      await waitFor(
+        () =>
+          expect(fetchMock.callHistory.called('/project/p1/agent/resume')).to.be
+            .true
+      )
+      const body = JSON.parse(
+        fetchMock.callHistory.lastCall('/project/p1/agent/resume')?.options
+          .body as string
+      )
+      expect(body.contexts).to.deep.equal([{ id: 'p2', revision: 3 }])
+    })
+
     it('omits the job when unchecked and shows server errors', async function () {
       fetchMock.get(contextsPath, {
         body: [{ id: 'c1', revision: 1, title: 'Work history' }],
@@ -218,16 +299,17 @@ describe('Local API keys and agent', function () {
       render(<UserContexts />)
       await screen.findByText(/No contexts yet/)
       fireEvent.click(screen.getByRole('button', { name: 'Add context' }))
-      fireEvent.change(screen.getByLabelText('Title'), {
-        target: { value: 'Education' },
-      })
-      fireEvent.change(screen.getByLabelText('Details'), {
+      const dialog = await screen.findByRole('dialog')
+      // A suggestion chip fills in the title.
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Education' }))
+      expect(
+        (within(dialog).getByLabelText('Title') as HTMLInputElement).value
+      ).to.equal('Education')
+      fireEvent.change(within(dialog).getByLabelText('Details'), {
         target: { value: 'GPA 3.9' },
       })
       fireEvent.click(
-        within(screen.getByRole('group')).getByRole('button', {
-          name: 'Add context',
-        })
+        within(dialog).getByRole('button', { name: 'Add context' })
       )
       await screen.findByText('Context added.')
       fireEvent.click(
@@ -260,6 +342,74 @@ describe('Local API keys and agent', function () {
         })?.options.body as string
       )
       expect(del).to.deep.equal({ revision: 2 })
+    })
+
+    it('shows previews and filters contexts by search', async function () {
+      fetchMock.get(contextsPath, {
+        body: ['Education', 'Skills', 'Projects', 'Certifications', 'Work'].map(
+          (title, i) => ({
+            id: 'c' + i,
+            revision: 1,
+            title,
+            preview: title === 'Skills' ? 'Python, Go, SQL' : 'Details',
+            length: 1500,
+          })
+        ),
+      })
+      render(<UserContexts />)
+      await screen.findByText('Python, Go, SQL')
+      expect(screen.getAllByText('1.5k characters')).to.have.length(5)
+      fireEvent.change(screen.getByLabelText('Search contexts'), {
+        target: { value: 'golang go' },
+      })
+      await screen.findByText(/No contexts match/)
+      fireEvent.change(screen.getByLabelText('Search contexts'), {
+        target: { value: 'python' },
+      })
+      expect(screen.getAllByRole('listitem')).to.have.length(1)
+      screen.getByText('Skills')
+    })
+
+    it('shows groups and adds a context to a group', async function () {
+      const group = 'Work - Acme'
+      fetchMock.get(contextsPath, {
+        body: [
+          { id: 'p1', revision: 1, title: 'Search API', group },
+          { id: 'e', revision: 1, title: 'Education' },
+        ],
+      })
+      fetchMock.post(contextsPath, { status: 201, body: { id: 'p2' } })
+      render(<UserContexts />)
+      const section = await screen.findByRole('region', { name: group })
+      within(section).getByText('Search API')
+      expect(within(section).queryByText('Education')).to.equal(null)
+      fireEvent.click(
+        within(section).getByRole('button', { name: 'Add to ' + group })
+      )
+      const dialog = await screen.findByRole('dialog')
+      expect(
+        (within(dialog).getByLabelText('Group (optional)') as HTMLInputElement)
+          .value
+      ).to.equal(group)
+      fireEvent.change(within(dialog).getByLabelText('Title'), {
+        target: { value: 'Billing revamp' },
+      })
+      fireEvent.change(within(dialog).getByLabelText('Details'), {
+        target: { value: 'Cut payment time 40%' },
+      })
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Add context' })
+      )
+      await screen.findByText('Context added.')
+      const body = JSON.parse(
+        fetchMock.callHistory.lastCall(contextsPath, { method: 'POST' })
+          ?.options.body as string
+      )
+      expect(body).to.deep.equal({
+        title: 'Billing revamp',
+        text: 'Cut payment time 40%',
+        group,
+      })
     })
 
     it('hides itself when contexts are unavailable', async function () {

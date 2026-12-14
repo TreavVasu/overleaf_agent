@@ -6,6 +6,30 @@ export type AgentContextSummary = {
   id: string
   revision: number
   title: string
+  preview?: string
+  length?: number
+  group?: string | null
+}
+
+export type ContextSection = {
+  group: string | null
+  items: AgentContextSummary[]
+}
+
+// Ungrouped contexts come first, then each group in the order it first appears.
+export function groupContexts(contexts: AgentContextSummary[]) {
+  const loose: AgentContextSummary[] = []
+  const groups = new Map<string, AgentContextSummary[]>()
+  for (const context of contexts) {
+    const group = context.group?.trim()
+    if (!group) loose.push(context)
+    else groups.set(group, [...(groups.get(group) ?? []), context])
+  }
+  const sections: ContextSection[] = loose.length
+    ? [{ group: null, items: loose }]
+    : []
+  for (const [group, items] of groups) sections.push({ group, items })
+  return sections
 }
 
 export type AgentContext = AgentContextSummary & { text: string }
@@ -52,5 +76,11 @@ export function useAgentContexts() {
 
 export function errorMessage(error: unknown, fallback: string) {
   const message = error instanceof FetchError ? error.data?.error : undefined
-  return typeof message === 'string' && message ? message : fallback
+  if (typeof message === 'string' && message) return message
+  // A route the running server doesn't have yet: it was started before an
+  // update and needs a restart.
+  if (error instanceof FetchError && error.response?.status === 404) {
+    return 'The server doesn’t have this feature yet. Restart Overleaf (Ctrl+C, then npm run local) and try again.'
+  }
+  return fallback
 }

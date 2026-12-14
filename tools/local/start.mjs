@@ -1,9 +1,16 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
+import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import {
+  backupConfig,
+  backupNow,
+  restoreBackup,
+  storageClient,
+} from './backup.mjs'
 import { environments, root, site } from './environment.mjs'
 import { openStorage } from './storage.mjs'
 import { hasTex } from './tex.mjs'
@@ -22,11 +29,20 @@ const services = {
   webpack: 3808,
 }
 const web = join(root, 'services/web')
-const webpackCli = createRequire(join(web, 'package.json')).resolve(
-  'webpack-cli/bin/cli.js'
-)
+// A deployment builds the frontend once (see the Dockerfile) and serves it
+// with a small static server and proxy in place of the Webpack dev server.
+const prebuilt = process.env.OVERLEAF_PREBUILT_ASSETS === 'true'
 const commands = {
-  webpack: [webpackCli, 'serve', '--config', 'webpack.config.dev.js'],
+  webpack: prebuilt
+    ? [join(root, 'tools/local/front.mjs')]
+    : [
+        createRequire(join(web, 'package.json')).resolve(
+          'webpack-cli/bin/cli.js'
+        ),
+        'serve',
+        '--config',
+        'webpack.config.dev.js',
+      ],
   web: ['app.mjs'],
   notifications: ['app.ts'],
 }
@@ -116,6 +132,8 @@ async function ready(name, port, signal) {
   throw new Error(`Timed out waiting for ${name} on port ${port}`)
 }
 
+let runBackup
+
 async function run() {
   const directory = resolve(
     process.env.OVERLEAF_LOCAL_DATA || join(root, '.overleaf-local/data')
@@ -124,6 +142,7 @@ async function run() {
   const { signal } = controller
   const children = new Map()
   let storage, interval, saving
+  let backupTimer, backingUp, lastDigest
   let started = false
   function stop() {
     controller.abort()
@@ -150,8 +169,46 @@ async function run() {
       console.warn(
         'No latexmk or pdflatex. Run npm run local:setup for PDF compilation.'
       )
+    const backup = backupConfig()
+    const backupClient = backup && storageClient(backup.bucket)
+    if (
+      backup?.restore === 'auto' &&
+      !existsSync(join(directory, 'state.sqlite'))
+    ) {
+      // A failed restore stops here: starting empty would later replace the
+      // good backups with empty ones.
+      console.log(`Looking for a backup in ${backup.bucket}…`)
+      const name = await restoreBackup({
+        directory,
+        config: backup,
+        client: backupClient,
+      })
+      console.log(name ? `Restored ${name}` : 'No backup yet. Starting fresh.')
+    }
     console.log(`Starting local Overleaf with data in ${directory}`)
     storage = await openStorage(directory, err => controller.abort(err))
+    runBackup = () => {
+      if (!backup) return
+      backingUp ??= backupNow({
+        directory,
+        storage,
+        config: backup,
+        client: backupClient,
+        lastDigest,
+      })
+        .then(result => {
+          lastDigest = result.digest
+          if (!result.skipped)
+            console.log(
+              `Backed up to ${backup.bucket}/${result.name} (${(result.size / 1048576).toFixed(1)} MB)`
+            )
+        })
+        .catch(err => console.warn('Backup failed:', err.message))
+        .finally(() => {
+          backingUp = undefined
+        })
+      return backingUp
+    }
     const env = environments(directory, storage)
     interval = setInterval(() => {
       if (saving) return
@@ -191,9 +248,17 @@ async function run() {
     signal.throwIfAborted()
     started = true
     console.log(
-      `\nOverleaf is ready at ${site}/launchpad\nPress Ctrl+C to save and stop.\n`
+      `\nOverleaf is ready at ${site}/launchpad` +
+        (process.env.OVERLEAF_SETUP_TOKEN
+          ? '?token=<your OVERLEAF_SETUP_TOKEN>'
+          : '') +
+        '\nPress Ctrl+C to save and stop.\n'
     )
     process.send?.('ready')
+    if (backup?.intervalMinutes > 0) {
+      backupTimer = setInterval(runBackup, backup.intervalMinutes * 60000)
+      backupTimer.unref()
+    }
     if (!signal.aborted) await once(signal, 'abort')
     signal.throwIfAborted()
   } catch (err) {
@@ -217,7 +282,14 @@ async function run() {
     }
     await stopChildren([...children.values()])
     clearInterval(interval)
+    clearInterval(backupTimer)
     await saving
+    // Every service has stopped, so this last backup is consistent.
+    if (started && runBackup) {
+      await backingUp
+      console.log('Saving a final backup…')
+      await runBackup()
+    }
     await storage?.close()
   }
 }

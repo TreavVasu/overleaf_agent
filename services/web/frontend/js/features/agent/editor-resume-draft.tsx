@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useProjectContext } from '@/shared/context/project-context'
 import { useFileTreeData } from '@/shared/context/file-tree-data-context'
-import { useEditorManagerContext } from '@/features/ide-react/context/editor-manager-context'
-import { useEditorOpenDocContext } from '@/features/ide-react/context/editor-open-doc-context'
-import { findInTree } from '@/features/file-tree/util/find-in-tree'
+import MaterialIcon from '@/shared/components/material-icon'
 import OLButton from '@/shared/components/ol/ol-button'
 import ResumeDraftForm, { DraftedDoc } from './resume-draft-form'
+import ReviseForm from './revise-form'
+import { jobForDoc, saveDraftJob } from './job-store'
+import { useOpenAndCompile } from './use-open-and-compile'
 import type { ApiKeySummary } from './use-api-keys'
 
 type Props = {
@@ -14,23 +15,18 @@ type Props = {
   onBusyChange: (busy: boolean) => void
 }
 
-// Connects the draft form to the open project: lists its .tex files and, once
-// the server has added the drafted document, opens it and recompiles. The
-// compiler uses an open document with \documentclass as the root, so the
-// project's main document stays unchanged.
+// Drafts a resume, opens and compiles it, then lets the user ask for changes.
+// Each follow-up sends the current resume and the earlier requests again.
 export default function EditorResumeDraft({
   apiKey,
   onClose,
   onBusyChange,
 }: Props) {
   const { projectId, project } = useProjectContext()
-  const { docs, fileTreeData } = useFileTreeData()
-  const { openDocWithId } = useEditorManagerContext()
-  const { currentDocumentId } = useEditorOpenDocContext()
-  const [created, setCreated] = useState<DraftedDoc>()
-  const [timedOut, setTimedOut] = useState(false)
-  const requested = useRef(false)
-  const opened = useRef(false)
+  const { docs } = useFileTreeData()
+  const { show, status } = useOpenAndCompile()
+  const [current, setCurrent] = useState<DraftedDoc>()
+  const [history, setHistory] = useState<string[]>([])
 
   const templates = useMemo(
     () =>
@@ -41,71 +37,86 @@ export default function EditorResumeDraft({
     [docs]
   )
 
-  const inTree = Boolean(
-    created && fileTreeData && findInTree(fileTreeData, created._id)
-  )
-
-  // The new document arrives in the file tree over the project's socket.
-  useEffect(() => {
-    if (!created) return
-    if (inTree) {
-      if (!requested.current) {
-        requested.current = true
-        openDocWithId(created._id)
-      }
-      return
-    }
-    const timer = window.setTimeout(() => setTimedOut(true), 15000)
-    return () => window.clearTimeout(timer)
-  }, [created, inTree, openDocWithId])
-
-  useEffect(() => {
-    if (created && currentDocumentId === created._id && !opened.current) {
-      opened.current = true
-      // Let the compiler pick up the newly opened root document first.
-      window.setTimeout(() => window.dispatchEvent(new Event('pdf:recompile')))
-      onBusyChange(false)
-      onClose()
-    }
-  }, [created, currentDocumentId, onBusyChange, onClose])
-
-  if (created) {
-    return timedOut && !inTree ? (
-      <div className="d-flex flex-column gap-3">
-        <p role="status" className="mb-0">
-          Created <strong>{created.name}</strong>. Open it from the file tree
-          and recompile to see your resume.
-        </p>
-        <div className="d-flex justify-content-end">
-          <OLButton
-            onClick={() => {
-              onBusyChange(false)
-              onClose()
-            }}
-          >
-            Close
-          </OLButton>
-        </div>
-      </div>
-    ) : (
-      <p role="status" className="mb-0">
-        Created <strong>{created.name}</strong>. Opening and compiling…
-      </p>
+  if (!current) {
+    return (
+      <ResumeDraftForm
+        projectId={projectId}
+        apiKey={apiKey}
+        templates={templates}
+        defaultTemplateId={project?.rootDocId ?? undefined}
+        onBusyChange={onBusyChange}
+        onCreated={doc => {
+          setCurrent(doc)
+          show(doc._id)
+        }}
+        onCancel={onClose}
+      />
     )
   }
 
+  const job = jobForDoc(projectId, current._id)
+
   return (
-    <ResumeDraftForm
-      projectId={projectId}
-      apiKey={apiKey}
-      templates={templates}
-      defaultTemplateId={project?.rootDocId ?? undefined}
-      onBusyChange={onBusyChange}
-      onCreated={doc => {
-        onBusyChange(true)
-        setCreated(doc)
-      }}
-      onCancel={onClose}
-    />
+    <div className="d-flex flex-column gap-3">
+      <p role="status" className="mb-0 agent-followup-status">
+        <MaterialIcon
+          type={status === 'done' ? 'check_circle' : 'progress_activity'}
+        />
+        {status === 'timeout' ? (
+          <span>
+            Saved <strong>{current.name}</strong>. Open it from the file tree
+            and recompile to see it.
+          </span>
+        ) : status === 'done' ? (
+          <span>
+            <strong>{current.name}</strong> is open and compiling. Check the PDF
+            preview.
+          </span>
+        ) : (
+          <span>
+            Saved <strong>{current.name}</strong>. Opening and compiling…
+          </span>
+        )}
+      </p>
+
+      {history.length > 0 && (
+        <div>
+          <div className="small agent-revise-hint">Changes so far</div>
+          <ol className="agent-followup-history">
+            {history.map((request, index) => (
+              <li key={index}>{request}</li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      <h3 className="h6 mb-0">Follow up</h3>
+      <ReviseForm
+        key={current._id}
+        projectId={projectId}
+        docId={current._id}
+        docName={current.name}
+        keys={[apiKey]}
+        job={job}
+        earlierRequests={history}
+        defaultOutput="replace"
+        requestLabel="What should change?"
+        requestRequired
+        submitLabel="Update resume"
+        onBusyChange={onBusyChange}
+        onDone={(doc, request) => {
+          if (job && doc._id !== current._id)
+            saveDraftJob(projectId, doc._id, job)
+          setHistory(previous => [...previous, request])
+          setCurrent({ _id: doc._id, name: doc.name })
+          show(doc._id)
+        }}
+      />
+      <div className="d-flex justify-content-end border-top pt-3">
+        <OLButton variant="secondary" onClick={onClose}>
+          Done
+        </OLButton>
+      </div>
+    </div>
   )
 }
