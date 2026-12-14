@@ -1,6 +1,5 @@
 const Path = require('node:path')
 const os = require('node:os')
-const fs = require('node:fs')
 
 const isSpotInstance = process.env.PREEMPTIBLE === 'TRUE'
 const CLSI_SERVER_ID = os.hostname().replace('-ctr', '')
@@ -128,138 +127,10 @@ if (process.env.ALLOWED_COMPILE_GROUPS) {
   }
 }
 
-if ((process.env.DOCKER_RUNNER || process.env.SANDBOXED_COMPILES) === 'true') {
-  if (
-    !fs.existsSync(Path.join(__dirname, '..', 'app', 'js', 'DockerRunner.js'))
-  ) {
-    console.error(
-      'Sandboxed compiles are only available with Overleaf Server Pro. Compare Server Pro with Community Edition here: https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition'
-    )
-    process.exit(1)
-  }
-
-  module.exports.clsi = {
-    dockerRunner: true,
-    docker: {
-      runtime: process.env.DOCKER_RUNTIME,
-      image:
-        process.env.TEXLIVE_IMAGE ||
-        process.env.TEX_LIVE_DOCKER_IMAGE ||
-        'quay.io/sharelatex/texlive-full:2017.1',
-      env: {
-        HOME: '/tmp',
-        CLSI: 1,
-      },
-      socketPath: '/var/run/docker.sock',
-      user: process.env.TEXLIVE_IMAGE_USER || 'tex',
-    },
-    optimiseInDocker: true,
-    expireProjectAfterIdleMs: 24 * 60 * 60 * 1000,
-    checkProjectsIntervalMs: 10 * 60 * 1000,
-  }
-
-  try {
-    // Override individual docker settings using path-based keys, e.g.:
-    // compileGroupDockerConfigs = {
-    //    priority: { 'HostConfig.CpuShares': 100 }
-    //    beta: { 'dotted.path.here', 'value'}
-    // }
-    const compileGroupConfig = JSON.parse(
-      process.env.COMPILE_GROUP_DOCKER_CONFIGS || '{}'
-    )
-    // Automatically clean up wordcount and synctex containers
-    const defaultCompileGroupConfig = {
-      wordcount: { 'HostConfig.AutoRemove': true },
-      synctex: { 'HostConfig.AutoRemove': true },
-      'synctex-output': { 'HostConfig.AutoRemove': true },
-      conversions: { 'HostConfig.AutoRemove': true },
-      // The png2pdf image is built FROM scratch and has no 'tex' user, so run
-      // it as the same uid/gid as this clsi process, which owns the cache files
-      // it converts in place.
-      png2pdf: {
-        'HostConfig.AutoRemove': true,
-        User: `${process.getuid()}:${process.getgid()}`,
-      },
-    }
-    module.exports.clsi.docker.compileGroupConfig = Object.assign(
-      defaultCompileGroupConfig,
-      compileGroupConfig
-    )
-  } catch (error) {
-    console.error(error, 'could not apply compile group docker configs')
-    process.exit(1)
-  }
-
-  let seccompProfilePath
-  try {
-    seccompProfilePath = Path.resolve(__dirname, '../seccomp/clsi-profile.json')
-    module.exports.clsi.docker.seccomp_profile =
-      process.env.SECCOMP_PROFILE ||
-      JSON.stringify(
-        JSON.parse(require('node:fs').readFileSync(seccompProfilePath))
-      )
-  } catch (error) {
-    console.error(
-      error,
-      `could not load seccomp profile from ${seccompProfilePath}`
-    )
-    process.exit(1)
-  }
-
-  if (process.env.APPARMOR_PROFILE) {
-    try {
-      module.exports.clsi.docker.apparmor_profile = process.env.APPARMOR_PROFILE
-    } catch (error) {
-      console.error(error, 'could not apply apparmor profile setting')
-      process.exit(1)
-    }
-  }
-
-  if (process.env.NEW_APPARMOR_PROFILE) {
-    try {
-      module.exports.clsi.docker.new_apparmor_profile =
-        process.env.NEW_APPARMOR_PROFILE
-    } catch (error) {
-      console.error(error, 'could not apply new apparmor profile setting')
-      process.exit(1)
-    }
-  }
-
-  if (process.env.ALLOWED_IMAGES) {
-    try {
-      module.exports.clsi.docker.allowedImages =
-        process.env.ALLOWED_IMAGES.split(' ')
-    } catch (error) {
-      console.error(error, 'could not apply allowed images setting')
-      process.exit(1)
-    }
-  }
-
-  module.exports.path.synctexBaseDir = () => '/compile'
-
-  module.exports.path.sandboxedCompilesHostDirCompiles =
-    process.env.SANDBOXED_COMPILES_HOST_DIR_COMPILES ||
-    process.env.SANDBOXED_COMPILES_HOST_DIR ||
-    process.env.COMPILES_HOST_DIR
-  if (!module.exports.path.sandboxedCompilesHostDirCompiles) {
-    throw new Error(
-      'SANDBOXED_COMPILES enabled, but SANDBOXED_COMPILES_HOST_DIR_COMPILES not set'
-    )
-  }
-
-  // Host path of the clsi cache dir, so that the png2pdf conversion container
-  // (a sibling container started via the docker socket) can bind-mount a
-  // project's cache dir and convert downloaded PNGs in place.
-  module.exports.path.sandboxedCompilesHostDirCache =
-    process.env.SANDBOXED_COMPILES_HOST_DIR_CACHE
-
-  module.exports.path.sandboxedCompilesHostDirOutput =
-    process.env.SANDBOXED_COMPILES_HOST_DIR_OUTPUT ||
-    process.env.OUTPUT_HOST_DIR
-  if (!module.exports.path.sandboxedCompilesHostDirOutput) {
-    // TODO(das7pad): Enforce in a future major version of Server Pro.
-    // throw new Error(
-    //   'SANDBOXED_COMPILES enabled, but SANDBOXED_COMPILES_HOST_DIR_OUTPUT not set'
-    // )
-  }
+// Never silently fall back to host compilation for a sandboxed deployment.
+if (
+  process.env.DOCKER_RUNNER === 'true' ||
+  process.env.SANDBOXED_COMPILES === 'true'
+) {
+  throw new Error('This checkout only supports trusted local compiles.')
 }

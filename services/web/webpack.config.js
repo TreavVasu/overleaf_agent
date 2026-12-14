@@ -213,6 +213,8 @@ module.exports = {
             // Runs autoprefixer on CSS via postcss
             loader: 'postcss-loader',
             options: {
+              // resolve-url-loader needs the Sass map even without JS source maps.
+              sourceMap: true,
               postcssOptions: {
                 plugins: ['autoprefixer'],
               },

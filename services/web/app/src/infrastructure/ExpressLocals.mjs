@@ -9,6 +9,7 @@ import contentDisposition from 'content-disposition'
 import Features from './Features.mjs'
 import { getRawReqInput } from './Validation.mjs'
 import SessionManager from '../Features/Authentication/SessionManager.mjs'
+import { localAccounts } from '../Features/Authentication/LocalAccounts.mjs'
 import PackageVersions from './PackageVersions.js'
 import Modules from './Modules.mjs'
 import Errors from '../Features/Errors/Errors.js'
@@ -387,6 +388,9 @@ export default async function (webRouter, privateApiRouter, publicApiRouter) {
       ),
       siteUrl: Settings.siteUrl,
       emailConfirmationDisabled: Settings.emailConfirmationDisabled,
+      localApiKeys:
+        Boolean(localAccounts?.apiKeys) &&
+        SessionManager.isUserLoggedIn(req.session),
       maxEntitiesPerProject: Settings.maxEntitiesPerProject,
       maxUploadSize: Settings.maxUploadSize,
       projectUploadTimeout: Settings.projectUploadTimeout,

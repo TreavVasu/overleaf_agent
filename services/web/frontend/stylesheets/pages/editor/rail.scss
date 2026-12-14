@@ -151,6 +151,47 @@ body {
   }
 }
 
+.agent-panel {
+  height: 100%;
+  overflow: auto;
+  color: var(--content-primary-themed);
+  background: var(--bg-primary-themed);
+  font-size: var(--font-size-02);
+}
+
+.agent-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-04);
+  padding: var(--spacing-04);
+  border-top: 1px solid var(--border-divider-themed);
+  overflow-wrap: anywhere;
+}
+
+.agent-api-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-01);
+  color: var(--content-secondary-themed);
+  font-size: var(--font-size-01);
+}
+
+.agent-draft-contexts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-02);
+  max-height: 200px;
+  overflow: auto;
+}
+
+.agent-draft-form fieldset {
+  min-width: 0;
+}
+
+.agent-empty-body {
+  min-height: min(30vh, 240px);
+}
+
 .ide-rail-tab-content {
   height: 100%;
   width: 100%;

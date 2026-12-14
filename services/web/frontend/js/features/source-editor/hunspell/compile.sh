@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 
+output_dir="${1:?Pass an absolute output directory or run build.sh}"
 COMMIT="e994dceb97fb695bca6bfe5ad5665525426bf01f"
 
-curl -L "https://github.com/hunspell/hunspell/archive/${COMMIT}.tar.gz" | tar xvz
+curl -fL "https://github.com/hunspell/hunspell/archive/${COMMIT}.tar.gz" | tar xvz
 
 cd "hunspell-${COMMIT}"
 autoreconf -fiv
@@ -21,4 +22,4 @@ em++ \
     src/hunspell/.libs/libhunspell-1.7.a \
     -o hunspell.mjs
 
-cp hunspell.{mjs,wasm} /wasm/
+cp hunspell.{mjs,wasm} "$output_dir/"

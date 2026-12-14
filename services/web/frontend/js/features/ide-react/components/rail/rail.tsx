@@ -8,6 +8,7 @@ import {
 } from '@/features/ide-react/context/rail-context'
 import FileTreeOutlinePanel from '@/features/file-tree/components/file-tree-outline-panel'
 import ChatPane from '@/features/chat/components/chat-pane'
+import AgentPanel from '@/features/agent/agent-panel'
 import ChatIndicator from '@/features/chat/components/chat-indicator'
 import getMeta from '@/utils/meta'
 import classNames from 'classnames'
@@ -71,7 +72,7 @@ export const RailLayout = () => {
   const { features } = useProjectContext()
   const { isRestrictedTokenMember } = useEditorContext()
   const gitBridgeEnabled = getMeta('ol-gitBridgeEnabled')
-  const { isOverleaf } = getMeta('ol-ExposedSettings')
+  const { isOverleaf, localApiKeys } = getMeta('ol-ExposedSettings')
 
   const { view, setSettingsShown, focusMode } = useLayoutContext()
 
@@ -139,6 +140,14 @@ export const RailLayout = () => {
           !getMeta('ol-capabilities')?.includes('chat') ||
           isRestrictedTokenMember,
       },
+      {
+        key: 'agent',
+        icon: 'smart_toy',
+        component: <AgentPanel />,
+        title: 'Agent',
+        hide: !localApiKeys || isRestrictedTokenMember,
+        disabled: view !== 'editor',
+      },
       ...moduleRailEntries,
     ],
     [
@@ -147,6 +156,7 @@ export const RailLayout = () => {
       view,
       isRestrictedTokenMember,
       isOverleaf,
+      localApiKeys,
       gitBridgeEnabled,
     ]
   )

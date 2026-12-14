@@ -28,9 +28,13 @@ block content
 				.col-lg-8.offset-lg-2.col-xl-6.offset-xl-3
 					.page-header
 						h1 #{translate("register")}
-					p
-						| Please contact
-						|
-						strong #{settings.adminEmail}
-						|
-						| to create an account.
+					if localLogin
+						p Ask the local administrator to create your account.
+						a(href='/login') #{translate('log_in')}
+					else
+						p
+							| Please contact
+							|
+							strong #{settings.adminEmail}
+							|
+							| to create an account.

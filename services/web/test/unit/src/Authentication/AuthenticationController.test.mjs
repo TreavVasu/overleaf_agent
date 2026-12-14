@@ -202,7 +202,8 @@ describe('AuthenticationController', function () {
       },
     }
 
-    vi.doMock('../../../../modules/oauth2-server/app/src/Oauth2Server', () => ({
+    // Match Vite's resolved import even when the optional module is absent in CE.
+    vi.doMock('/modules/oauth2-server/app/src/Oauth2Server.mjs', () => ({
       default: ctx.Oauth2Server,
     }))
 

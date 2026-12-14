@@ -23,10 +23,63 @@
 
 [Overleaf](https://www.overleaf.com) is an open-source online real-time collaborative LaTeX editor. We run a hosted version at [www.overleaf.com](https://www.overleaf.com), but you can also run your own local version, and contribute to the development of Overleaf.
 
-> [!CAUTION]
-> Overleaf Community Edition is intended for use in environments where **all** users are trusted. Community Edition is **not** appropriate for scenarios where isolation of users is required due to Sandbox Compiles not being available. When not using Sandboxed Compiles, users have full read and write access to the `sharelatex` container resources (filesystem, network, environment variables) when running LaTeX compiles.
+## Running locally
 
-For more information on Sandbox Compiles check out our [documentation](https://docs.overleaf.com/on-premises/configuration/overleaf-toolkit/server-pro-only-configuration/sandboxed-compiles).
+Run the editor, collaboration services, history and LaTeX compiler on one computer. The launcher follows the [service layout in the local development guide](https://github.com/overleaf/overleaf/issues/1018#issuecomment-3179761569) with the Node and Yarn versions used by this checkout. You do not need Docker, MongoDB, Redis, PostgreSQL, nginx or a cloud account.
+
+> [!CAUTION]
+> **Use only trusted projects on a trusted computer.** LaTeX runs as your OS user with access to your files and network. Compiles have no sandbox or enforced timeout. The development server and internal APIs listen on loopback. Keep them private, including from other users of the same machine. Never expose them through a public tunnel.
+
+### First run
+
+Use macOS or Linux on x64 or arm64. Install Node.js 24.18.1 or later in the 24.x series, npm, Corepack, Git, curl, tar with xz support, Perl and native build tools. On macOS the Xcode Command Line Tools supply the compiler. Allow several GB of free disk space. If you use nvm, `nvm install` selects the version in `.nvmrc`.
+
+Run these commands from the repository root, where `package.json` lives.
+
+```sh
+npm run local:setup
+npm run local
+```
+
+Setup uses the locked Yarn workspaces and skips the Cypress browser download. If `latexmk` and `pdflatex` are missing, it downloads a checksum-verified [TinyTeX](https://github.com/rstudio/tinytex-releases) distribution into `.overleaf-local/TinyTeX` and installs SyncTeX there. It leaves system TeX installations alone. The first setup needs internet access.
+
+1. Wait for **Overleaf is ready**. The first editor bundle can take a few minutes.
+2. Open [the launchpad](http://127.0.0.1:3808/launchpad) to create the first administrator with a username and password. Sign in to start editing. No email verification is required.
+3. Open [Projects](http://127.0.0.1:3808/project) and choose **New Project → Blank Project**. Edit `main.tex` and click **Recompile**.
+4. Press **Ctrl+C** in the terminal and wait for shutdown before closing it. On later runs use `npm run local` and open [Projects](http://127.0.0.1:3808/project).
+
+### Local accounts
+
+Only administrators can [create additional users](http://127.0.0.1:3808/admin/register). New accounts can sign in immediately. Use [Account Settings](http://127.0.0.1:3808/user/settings) to change a username or password. There is no email recovery service. For compatibility with sharing and project metadata, the editor represents a username such as `alex` as `alex@local.invalid`.
+
+At startup, the local web service moves existing bcrypt password hashes into SQLite. Existing accounts keep their email login, password, profile ID and projects. The service commits each credential before removing its old copy. If the two stores contain different hashes for one profile, startup stops to avoid overwriting either one.
+
+### Local data and backups
+
+The default data folder is `.overleaf-local/data`. It is private and ignored by Git. Stop the launcher before backing up or restoring the **whole folder**. Keep it safe because it contains account information, sessions, project files and secrets. This starts a fresh instance and leaves any existing deployment data untouched. It does not convert old database volumes.
+
+| Data                                                     | Local storage                                                                                                                                                             |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local logins                                             | SQLite in `users.sqlite`. A SHA-256 key derived from the profile ID links the `users` row to its salted bcrypt hash in `credentials` through a foreign key.               |
+| Profiles, projects, documents, chat and history metadata | File-backed `@lossless.org/nosqldb` in `documents/`. The launcher manages its bundled native engine over a private Unix socket. Existing MongoDB drivers use this socket. |
+| Sessions, queues, locks and live editing                 | An embedded Valkey WebAssembly instance on a dynamically assigned loopback port. SQLite in `state.sqlite` stores snapshots, key expiration times and the instance secret. |
+| Files, history blobs, compile inputs and PDF outputs     | Local folders under the same data directory.                                                                                                                              |
+
+The launcher checkpoints changed cache data every second, flushes open projects on shutdown and writes a final checkpoint. A forced kill or power failure can lose recent edits. Full cache snapshots are intended for a small local instance.
+
+### Options and troubleshooting
+
+- Use `OVERLEAF_LOCAL_DATA=/absolute/private/path npm run local` to choose another data folder. Only run one instance at a time.
+- Free ports 3000, 3003, 3009, 3010, 3013, 3016, 3026, 3042, 3048, 3049, 3054, 3100 and 3808 before starting. The browser uses port 3808 for both HTTP and live edits.
+- Use `OVERLEAF_SKIP_TEX=1 npm run local:setup` to skip the TeX download. Compiling requires a local TeX installation. SyncTeX enables jumping between PDF and source. The portable distribution covers common packages. To add another package, run `"$PWD"/.overleaf-local/TinyTeX/bin/*/tlmgr install package-name`.
+- Use `LOG_LEVEL=warn npm run local` for more service logs or `SOURCE_MAPS=true npm run local` for frontend source maps. Node may print experimental WASI or SQLite warnings.
+- Outgoing email, the Java Git bridge and hosted-only integrations are disabled. The launcher starts the Community Edition services needed for the local editor.
+
+### Verify the setup
+
+Run `npm run local:test` to run the compiler unit suite and check SQLite account migration, credential deletion, persistence, transaction rollback, unique indexes, message delivery, expiry and service configuration.
+
+With the app stopped and Google Chrome installed, run `npm run local:smoke` for an isolated browser test. It checks user creation, administrator permissions, username and password changes, and sign-in after migration. It also edits a project in two tabs, compiles and downloads a PDF, and checks navigation with SyncTeX when available. It then uploads that PDF, restarts the app and verifies the upload, a new compile, saved edits and history. Both commands use temporary data.
 
 ## Enterprise
 
@@ -35,35 +88,6 @@ If you want help installing and maintaining Overleaf in your lab or workplace, w
 ## Keeping up to date
 
 Sign up to the [mailing list](https://mailchi.mp/overleaf.com/community-edition-and-server-pro) to get updates on Overleaf releases and development.
-
-## Installation
-
-We have detailed installation instructions in the [Overleaf Toolkit](https://github.com/overleaf/toolkit/).
-
-## Upgrading
-
-If you are upgrading from a previous version of Overleaf, please see the [Release Notes section on the Wiki](https://github.com/overleaf/overleaf/wiki#release-notes) for all of the versions between your current version and the version you are upgrading to.
-
-## Overleaf Docker Image
-
-This repo contains two dockerfiles, [`Dockerfile-base`](server-ce/Dockerfile-base), which builds the
-`sharelatex/sharelatex-base` image, and [`Dockerfile`](server-ce/Dockerfile) which builds the
-`sharelatex/sharelatex` (or "community") image.
-
-The Base image generally contains the basic dependencies like `wget`, plus `texlive`.
-We split this out because it's a pretty heavy set of
-dependencies, and it's nice to not have to rebuild all of that every time.
-
-The `sharelatex/sharelatex` image extends the base image and adds the actual Overleaf code
-and services.
-
-Use `make build-base` and `make build-community` from `server-ce/` to build these images.
-
-We use the [Phusion base-image](https://github.com/phusion/baseimage-docker)
-(which is extended by our `base` image) to provide us with a VM-like container
-in which to run the Overleaf services. Baseimage uses the `runit` service
-manager to manage services, and we add our init-scripts from the `server-ce/runit`
-folder.
 
 ## Contributing
 

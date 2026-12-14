@@ -4,6 +4,7 @@ import UserSessionsManager from './UserSessionsManager.mjs'
 import logger from '@overleaf/logger'
 import Settings from '@overleaf/settings'
 import AuthenticationController from '../Authentication/AuthenticationController.mjs'
+import { localAccounts } from '../Authentication/LocalAccounts.mjs'
 import SessionManager from '../Authentication/SessionManager.mjs'
 import SubscriptionLocator from '../Subscription/SubscriptionLocator.mjs'
 import _ from 'lodash'
@@ -141,6 +142,7 @@ async function settingsPage(req, res) {
 
   await SplitTestHandler.promises.getAssignment(req, res, 'email-notifications')
 
+  const localUsername = localAccounts?.getUsername(user._id)
   res.render('user/settings', {
     title: 'account_settings',
     user: {
@@ -169,7 +171,8 @@ async function settingsPage(req, res) {
     },
     showAiFeatures: Boolean(user.aiFeatures?.enabled),
     labsExperiments: user.labsExperiments ?? [],
-    hasPassword: !!user.hashedPassword,
+    localUsername,
+    hasPassword: localAccounts ? !!localUsername : !!user.hashedPassword,
     shouldAllowEditingDetails,
     oauthProviders: UserPagesController._translateProviderDescriptions(
       oauthProviders,
@@ -271,6 +274,8 @@ const UserPagesController = {
   logout: expressify(logout),
 
   registerPage(req, res) {
+    if (localAccounts && !localAccounts.hasUsers())
+      return res.redirect('/launchpad')
     const sharedProjectData = req.session.sharedProjectData || {}
 
     const newTemplateData = {}
@@ -279,6 +284,7 @@ const UserPagesController = {
     }
 
     res.render('user/register', {
+      localLogin: !!localAccounts,
       title: 'register',
       sharedProjectData,
       newTemplateData,
@@ -305,6 +311,8 @@ const UserPagesController = {
       metadata.robotsNoindexNofollow = true
     }
     res.render('user/login', {
+      localLogin: !!localAccounts,
+      showLocalSetup: localAccounts && !localAccounts.hasUsers(),
       title: Settings.nav?.login_support_title || 'login',
       login_support_title: Settings.nav?.login_support_title,
       login_support_text: Settings.nav?.login_support_text,

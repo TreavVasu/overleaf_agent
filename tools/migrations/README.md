@@ -15,10 +15,8 @@ yarn run migrations list -t 'server-ce'
 a script, but Yarn 4 (which this repo uses) does not. Instead, it forwards the literal `--` straight into `east`'s
 argv, which breaks its subcommand parsing (e.g. `list -t 'saas'` becomes `Unrecognized status "-t"`).
 
-**Note:** run this against the dev-env Mongo from inside the docker network (e.g. via `bin/run web ...`), not directly
-from the host. The dev-env Mongo is a single-node replica set whose member is advertised as `mongo:27017`, which only
-resolves inside the compose network. `make services/web/migrate` takes care of this but for anything other than a
-simple run of outstanding migrations, such as a rollback, you'll need this.
+The [local launcher](../../README.md#running-locally) initializes its own embedded database and indexes.
+The migration commands in this document apply to existing deployments with a separately configured database.
 
 For SAAS, use the rake tasks for staging/production:
 
@@ -92,7 +90,6 @@ To run all migrations in a server-ce environment:
 
 ```shell
 yarn run migrations migrate -t 'server-ce'
-# Note: They are run by default on container start.
 ```
 
 To run all migrations in a SAAS environment use the rake task:

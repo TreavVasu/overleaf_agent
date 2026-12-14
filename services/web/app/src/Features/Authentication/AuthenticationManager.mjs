@@ -2,6 +2,7 @@ import Settings from '@overleaf/settings'
 import { User } from '../../models/User.mjs'
 import { db, ObjectId } from '../../infrastructure/mongodb.mjs'
 import bcrypt from 'bcrypt'
+import { localAccounts, loginName } from './LocalAccounts.mjs'
 import EmailHelper from '../Helpers/EmailHelper.mjs'
 import { sanitizeControlCharacters } from '../../infrastructure/Sanitize.mjs'
 
@@ -39,8 +40,11 @@ const _checkWriteResult = function (result) {
 }
 
 function _validatePasswordNotTooLong(password) {
-  // bcrypt has a hard limit of 72 characters.
-  if (password.length > 72) {
+  // bcrypt truncates passwords at 72 bytes.
+  if (
+    password.length > 72 ||
+    (localAccounts && Buffer.byteLength(password) > 72)
+  ) {
     return new InvalidPasswordError({
       message: 'password is too long',
       info: { code: 'too_long' },
@@ -59,31 +63,45 @@ function _metricsForSuccessfulPasswordMatch(password) {
 
 const AuthenticationManager = {
   async _checkUserPassword(query, password) {
+    const account = localAccounts?.find(query)
+    if (
+      localAccounts &&
+      (!account ||
+        typeof password !== 'string' ||
+        Buffer.byteLength(password) > 72)
+    ) {
+      return { user: null, match: null }
+    }
     // Using Mongoose for legacy reasons here. The returned User instance
     // gets serialized into the session and there may be subtle differences
     // between the user returned by Mongoose vs mongodb (such as default values)
-    const user = await User.findOne(query).exec()
+    const user = await User.findOne(
+      account ? { ...query, _id: account.profile_id } : query
+    ).exec()
+    const hashedPassword = account
+      ? account.password_hash
+      : user?.hashedPassword
 
-    if (!user || !user.hashedPassword) {
+    if (!user || !hashedPassword || (account && user.holdingAccount)) {
       return { user: null, match: null }
     }
 
     let rounds = 0
     try {
-      rounds = bcrypt.getRounds(user.hashedPassword)
+      rounds = bcrypt.getRounds(hashedPassword)
     } catch (err) {
       let prefix, suffix, length
-      if (typeof user.hashedPassword === 'string') {
-        length = user.hashedPassword.length
-        if (user.hashedPassword.length > 50) {
+      if (typeof hashedPassword === 'string') {
+        length = hashedPassword.length
+        if (hashedPassword.length > 50) {
           // A full bcrypt hash is 60 characters long.
-          prefix = user.hashedPassword.slice(0, '$2a$12$x'.length)
-          suffix = user.hashedPassword.slice(-4)
-        } else if (user.hashedPassword.length > 20) {
-          prefix = user.hashedPassword.slice(0, 4)
-          suffix = user.hashedPassword.slice(-4)
+          prefix = hashedPassword.slice(0, '$2a$12$x'.length)
+          suffix = hashedPassword.slice(-4)
+        } else if (hashedPassword.length > 20) {
+          prefix = hashedPassword.slice(0, 4)
+          suffix = hashedPassword.slice(-4)
         } else {
-          prefix = user.hashedPassword.slice(0, 4)
+          prefix = hashedPassword.slice(0, 4)
         }
       }
       logger.warn(
@@ -91,7 +109,7 @@ const AuthenticationManager = {
           err,
           userId: user._id,
           hashedPassword: {
-            type: typeof user.hashedPassword,
+            type: typeof hashedPassword,
             length,
             prefix,
             suffix,
@@ -105,23 +123,21 @@ const AuthenticationManager = {
       path: rounds,
     })
 
-    const match = await bcrypt.compare(password, user.hashedPassword)
+    const match = await bcrypt.compare(password, hashedPassword)
 
     if (match) {
       _metricsForSuccessfulPasswordMatch(password)
     }
 
-    return { user, match }
+    return { user, match, hashedPassword }
   },
 
   async authenticate(query, password, auditLog, { enforceHIBPCheck = true }) {
     if (typeof password === 'string') {
       password = sanitizeControlCharacters(password)
     }
-    const { user, match } = await AuthenticationManager._checkUserPassword(
-      query,
-      password
-    )
+    const { user, match, hashedPassword } =
+      await AuthenticationManager._checkUserPassword(query, password)
 
     if (!user) {
       return { user: null }
@@ -163,7 +179,7 @@ const AuthenticationManager = {
         return { user: null }
       }
     }
-    await AuthenticationManager.checkRounds(user, user.hashedPassword, password)
+    await AuthenticationManager.checkRounds(user, hashedPassword, password)
 
     let isPasswordReused
     try {
@@ -244,6 +260,7 @@ const AuthenticationManager = {
       })
     }
     if (typeof email === 'string' && email !== '') {
+      if (localAccounts) email = loginName(email)
       const startOfEmail = email.split('@')[0]
       if (
         password.includes(email) ||
@@ -290,7 +307,7 @@ const AuthenticationManager = {
     const currentRounds = bcrypt.getRounds(hashedPassword)
     if (currentRounds < BCRYPT_ROUNDS) {
       Metrics.inc('bcrypt_check_rounds', 1, { status: 'upgrade' })
-      return await AuthenticationManager._setUserPasswordInMongo(user, password)
+      return await AuthenticationManager._storePassword(user, password)
     } else {
       Metrics.inc('bcrypt_check_rounds', 1, { status: 'success' })
     }
@@ -345,11 +362,15 @@ const AuthenticationManager = {
     }
 
     // password is strong enough or the validation with the service did not happen
-    return await this._setUserPasswordInMongo(user, password)
+    return await this._storePassword(user, password)
   },
 
-  async _setUserPasswordInMongo(user, password) {
+  async _storePassword(user, password) {
     const hash = await this.hashPassword(password)
+    if (localAccounts) {
+      localAccounts.savePassword(user, hash)
+      return true
+    }
     const result = await db.users.updateOne(
       { _id: new ObjectId(user._id.toString()) },
       {

@@ -1,4 +1,5 @@
 import AuthenticationManager from './AuthenticationManager.mjs'
+import { localAccounts, loginEmail } from './LocalAccounts.mjs'
 import SessionManager from './SessionManager.mjs'
 import OError from '@overleaf/o-error'
 import LoginRateLimiter from '../Security/LoginRateLimiter.mjs'
@@ -212,7 +213,7 @@ const AuthenticationController = {
       return
     }
 
-    if (user.must_reconfirm) {
+    if (user.must_reconfirm && !localAccounts) {
       return AuthenticationController._redirectToReconfirmPage(req, res, user)
     }
 
@@ -266,7 +267,9 @@ const AuthenticationController = {
    * @returns {Promise<{ user: any, info: any}>}
    */
   async _doPassportLogin(req, username, password) {
-    const email = EmailHelper.parseEmail(username)
+    const email = EmailHelper.parseEmail(
+      localAccounts ? loginEmail(username) : username
+    )
     if (!email) {
       Metrics.inc('login_failure_reason', 1, { status: 'invalid_email' })
       return {

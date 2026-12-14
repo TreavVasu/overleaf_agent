@@ -659,3 +659,10 @@ body {
     }
   }
 }
+
+.agent-user-contexts {
+  margin-top: var(--spacing-08);
+  padding: var(--spacing-06);
+  border: 1px solid var(--border-divider-themed, var(--border-divider));
+  border-radius: var(--border-radius-medium, 8px);
+}

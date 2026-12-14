@@ -27,7 +27,8 @@ function AccountInfoSection() {
     email: initialEmail,
   } = useUserContext()
 
-  const [email, setEmail] = useState(initialEmail)
+  const localUsername = getMeta('ol-localUsername')
+  const [email, setEmail] = useState(localUsername ?? initialEmail)
   const [firstName, setFirstName] = useState(initialFirstName)
   const [lastName, setLastName] = useState(initialLastName)
   const { isLoading, isSuccess, isError, error, runAsync } = useAsync()
@@ -75,8 +76,8 @@ function AccountInfoSection() {
         {hasAffiliationsFeature ? null : (
           <ReadOrWriteFormGroup
             id="email-input"
-            type="email"
-            label={t('email')}
+            type={localUsername ? 'text' : 'email'}
+            label={localUsername ? 'Username or email' : t('email')}
             value={email}
             handleChange={handleEmailChange}
             canEdit={canUpdateEmail}

@@ -1,17 +1,6 @@
 # writelatex-git-bridge
 
-## Docker
-
-The `Dockerfile` contains all the requirements for building and running the
-writelatex-git-bridge.
-
-```bash
-# build the image
-docker build -t writelatex-git-bridge .
-
-# run it with the demo config
-docker run -v `pwd`/conf/local.json:/conf/runtime.json writelatex-git-bridge
-```
+The [local editor setup](../../README.md#running-locally) leaves this optional Java service disabled.
 
 ## Native install
 

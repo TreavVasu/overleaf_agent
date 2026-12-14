@@ -1,0 +1,32 @@
+extends ../layout-website-redesign
+
+block vars
+	- isWebsiteRedesign = true
+
+block content
+	main#main-content.content
+		.container
+			.row
+				.col-lg-6.offset-lg-3.col-xl-4.offset-xl-4
+					.page-header
+						h1= firstAdmin ? 'Create your administrator account' : 'Add a local user'
+					if created
+						p.alert.alert-success(role='status') Account created. The user can sign in now.
+					p Choose a username and password. No email address or verification is needed.
+					form(data-ol-async-form action=firstAdmin ? '/launchpad/register_admin' : '/admin/register' method='POST')
+						input(name='_csrf' type='hidden' value=csrfToken)
+						+formMessagesNewStyle
+						.form-group
+							label(for='email') Username
+							input#email.form-control(name='email' type='text' autocomplete='username' required autofocus aria-describedby='username-help')
+							small#username-help Start with a letter or number. You can also use dots, underscores and hyphens.
+						.form-group
+							label(for='password') Password
+							input#password.form-control(name='password' type='password' autocomplete='new-password' required minlength='8' maxlength='72' aria-describedby='password-help')
+							small#password-help Use at least 8 characters and avoid including the username.
+						.actions
+							button.btn-primary.btn(type='submit' data-ol-disabled-inflight)
+								span(data-ol-inflight='idle')= firstAdmin ? 'Create administrator' : 'Create account'
+								span(hidden data-ol-inflight='pending') Creating account…
+							unless firstAdmin
+								a.float-end(href='/project') Back to projects

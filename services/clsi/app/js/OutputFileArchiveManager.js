@@ -21,6 +21,8 @@ function getContentDir(projectId, userId) {
 }
 
 export default {
+  getContentDir,
+
   async archiveFilesForBuild(projectId, userId, build) {
     logger.debug({ projectId, userId, build }, 'Will create zip file')
 

@@ -645,9 +645,7 @@ export default OutputCacheManager = {
           logger.error({ err, src, dst }, 'copy error for file in cache')
           callback(err)
         } else {
-          if (Settings.clsi?.optimiseInDocker) {
-            // don't run any optimisations on the pdf when they are done
-            // in the docker container
+          if (Settings.clsi?.optimisePdf === false) {
             callback()
           } else {
             // call the optimiser for the file too

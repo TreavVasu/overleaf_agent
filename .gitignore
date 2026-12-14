@@ -1,6 +1,14 @@
-# docker image build
-.dockerignore
-
-# user defined files
+# Local instance, credentials, databases and build outputs
 .env
+# Preserve exclusions for private overrides from older checkouts.
+.dockerignore
 docker-compose.override.yml
+node_modules/
+/.overleaf-local/
+/.pnp.cjs
+/.pnp.loader.mjs
+/.yarn/cache/
+/.yarn/unplugged/
+/.yarn/install-state.gz
+/.cache/
+/services/web/.cache/

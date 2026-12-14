@@ -7,6 +7,8 @@ block vars
 	- isWebsiteRedesign = true
 
 block append meta
+	if localUsername
+		meta(name='ol-localUsername' content=localUsername)
 	meta(name='ol-hasPassword' data-type='boolean' content=hasPassword)
 	meta(
 		name='ol-shouldAllowEditingDetails'

@@ -11,6 +11,7 @@ import { useProjectContext } from '@/shared/context/project-context'
 import { UserId } from '@ol-types/user'
 import { useEditorContext } from '@/shared/context/editor-context'
 import { debugConsole } from '@/utils/debugging'
+import getMeta from '@/utils/meta'
 import { captureException } from '@/infrastructure/error-reporter'
 
 export type ChangesUser = {
@@ -36,7 +37,10 @@ export const ChangesUsersProvider: FC<React.PropsWithChildren> = ({
   const [changesUsers, setChangesUsers] = useState<ChangesUsers>()
 
   useEffect(() => {
-    if (isRestrictedTokenMember) {
+    if (
+      isRestrictedTokenMember ||
+      getMeta('ol-hasTrackChangesFeature') === false
+    ) {
       return
     }
 

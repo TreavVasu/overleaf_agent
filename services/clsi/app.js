@@ -109,6 +109,17 @@ app.get(
   OutputController.createOutputZip
 )
 
+// In the local setup there is no nginx in front of the output cache.
+if (Settings.clsi?.serveOutputFiles) {
+  app.get(
+    [
+      '/project/:project_id/build/:build_id/output/*',
+      '/project/:project_id/user/:user_id/build/:build_id/output/*',
+    ],
+    OutputController.serveOutputFile
+  )
+}
+
 // Conversion endpoints
 // Keep old route for backwards compatibility during CLSI/web deploy transition.
 // conversionType is threaded in directly (rather than via a query.type-setting

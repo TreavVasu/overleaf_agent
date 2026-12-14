@@ -176,6 +176,9 @@ function _buildLatexCommand(mainFile, opts = {}) {
   command.push(
     'latexmk',
     '-cd',
+    // ResourceWriter removes the previous PDF and log before every build.
+    // Rerun TeX even if latexmk cached an error for unchanged sources.
+    '-gt',
     '-jobname=output',
     '-auxdir=$COMPILE_DIR',
     '-outdir=$COMPILE_DIR',

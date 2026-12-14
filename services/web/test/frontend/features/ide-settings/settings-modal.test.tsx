@@ -5,6 +5,14 @@ import { EditorProviders } from '../../helpers/editor-providers'
 import SettingsModal from '@/features/ide-settings/components/settings-modal'
 import { Folder } from '@ol-types/folder'
 import { ImageName, OverallThemeMeta } from '@ol-types/project-settings'
+import importOverleafModules from '../../../../frontend/macros/import-overleaf-module.macro'
+
+const hasReferenceSearch =
+  importOverleafModules('referenceSearchSetting').length > 0
+const hasEditorSections =
+  importOverleafModules('settingsModalEditorTabSections').length > 0
+const hasSpellcheckSections =
+  importOverleafModules('settingsModalSpellcheckSections').length > 0
 
 const selectTab = async (tabName: string) => {
   const tab = screen.getByRole('tab', { name: tabName })
@@ -23,7 +31,6 @@ const TAB_SETTINGS = {
     'Code check',
     'Keybindings',
     'PDF Viewer',
-    'Reference search',
     'Breadcrumbs',
     'Equation preview',
   ],
@@ -98,6 +105,7 @@ describe('<SettingsModal />', function () {
 
   beforeEach(function () {
     originalSettings = window.metaAttributesCache.get('ol-ExposedSettings')
+    window.metaAttributesCache.set('ol-preventCompileOnLoad', true)
     window.metaAttributesCache.set('ol-ExposedSettings', {
       validRootDocExtensions: ['tex'],
       ieeeBrandId: 1234,
@@ -110,6 +118,7 @@ describe('<SettingsModal />', function () {
 
   afterEach(function () {
     fetchMock.removeRoutes().clearHistory()
+    window.metaAttributesCache.delete('ol-preventCompileOnLoad')
     window.metaAttributesCache.set('ol-ExposedSettings', originalSettings)
   })
 
@@ -123,10 +132,42 @@ describe('<SettingsModal />', function () {
       </EditorProviders>
     )
 
+    expect(screen.queryByRole('tab', { name: 'API keys' })).to.be.null
     Object.entries(TAB_SETTINGS).forEach(([tabName, settings]) => {
       selectTab(tabName)
       settings.forEach(setting => assertSettingIsVisible(setting))
     })
+    await selectTab('References')
+    if (hasReferenceSearch) {
+      assertSettingIsVisible('Reference search')
+    } else {
+      expect(screen.queryByLabelText('Reference search')).to.be.null
+    }
+  })
+
+  it('shows the local API key form only while its tab is open', async function () {
+    window.metaAttributesCache.set('ol-ExposedSettings', {
+      ...window.metaAttributesCache.get('ol-ExposedSettings'),
+      localApiKeys: true,
+    })
+    fetchMock.get('/user/api-keys', { body: [] })
+    render(
+      <EditorProviders
+        rootFolder={[rootFolder as any]}
+        layoutContext={{ settingsShown: true }}
+      >
+        <SettingsModal />
+      </EditorProviders>
+    )
+
+    expect(screen.queryByLabelText('API key')).to.be.null
+    await selectTab('API keys')
+    await screen.findByLabelText('API key')
+    assertSettingIsVisible('Provider')
+    assertSettingIsVisible('SDK compatibility')
+    assertSettingIsVisible('Valid through (optional)')
+    await selectTab('Editor')
+    await waitFor(() => expect(screen.queryByLabelText('API key')).to.be.null)
   })
 
   describe('when a user has Writefull enabled', function () {
@@ -140,7 +181,7 @@ describe('<SettingsModal />', function () {
       window.metaAttributesCache.delete('ol-showAiFeatures')
     })
 
-    it('shows the AI assistance section in the Editor tab', async function () {
+    it('shows AI assistance only with the editor module installed', async function () {
       render(
         <EditorProviders
           rootFolder={[rootFolder as any]}
@@ -151,10 +192,14 @@ describe('<SettingsModal />', function () {
       )
 
       selectTab('Editor')
-      await waitFor(() => expect(screen.getByText('AI assistance')).to.exist)
+      if (hasEditorSections) {
+        await waitFor(() => expect(screen.getByText('AI assistance')).to.exist)
+      } else {
+        expect(screen.queryByText('AI assistance')).to.be.null
+      }
     })
 
-    it('shows the Language Suggestions section in the Spelling and language tab', async function () {
+    it('shows language suggestions only with the spellcheck module installed', async function () {
       render(
         <EditorProviders
           rootFolder={[rootFolder as any]}
@@ -165,9 +210,13 @@ describe('<SettingsModal />', function () {
       )
 
       selectTab('Spelling and language')
-      await waitFor(
-        () => expect(screen.getByText('Language suggestions')).to.exist
-      )
+      if (hasSpellcheckSections) {
+        await waitFor(
+          () => expect(screen.getByText('Language suggestions')).to.exist
+        )
+      } else {
+        expect(screen.queryByText('Language suggestions')).to.be.null
+      }
     })
   })
 

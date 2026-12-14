@@ -77,4 +77,4 @@ The parser is then plugged in to the CM6 language system.
 
 ### The web build
 
-In `web/Dockerfile`, we have a `RUN` command that calls `lezer-latex:generate` as part of the build. This is necessary to ensure the parser is built before the CI tests run (notably: we can't do the build during the tests, because we can't write to disk during that stage of CI).
+The [local web build](../../../../../../../README.md#running-locally) uses `LezerGrammarCompilerPlugin` to generate the parser when the grammar changes.

@@ -10,6 +10,7 @@ export type ExposedSettings = {
   cookieDomain: string
   dropboxAppName: string
   emailConfirmationDisabled: boolean
+  localApiKeys?: boolean
   enableSubscriptions: boolean
   gaToken?: string
   gaTokenV4?: string

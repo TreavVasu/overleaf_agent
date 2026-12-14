@@ -1,6 +1,7 @@
 import logger from '@overleaf/logger'
 import OError from '@overleaf/o-error'
 import { db } from '../../infrastructure/mongodb.mjs'
+import { localAccounts } from '../Authentication/LocalAccounts.mjs'
 import Mongo from '../Helpers/Mongo.mjs'
 import { callbackify } from 'node:util'
 import UserGetter from './UserGetter.mjs'
@@ -263,6 +264,7 @@ async function setDefaultEmailAddress(
   if (res.matchedCount !== 1) {
     throw new Error('email update error')
   }
+  localAccounts?.rename(userId, email)
 
   AnalyticsManager.recordEventForUserInBackground(
     userId,
@@ -351,6 +353,7 @@ async function migrateDefaultEmailAddress(
   if (result.modifiedCount !== 1) {
     throw new Error('email update error')
   }
+  localAccounts?.rename(userId, newEmail)
   // add a user audit log entry for the email change
   await UserAuditLogHandler.promises.addEntry(
     userId,

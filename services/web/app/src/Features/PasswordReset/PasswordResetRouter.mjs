@@ -1,5 +1,6 @@
 import PasswordResetController from './PasswordResetController.mjs'
 import AuthenticationController from '../Authentication/AuthenticationController.mjs'
+import { localAccounts } from '../Authentication/LocalAccounts.mjs'
 import CaptchaMiddleware from '../../Features/Captcha/CaptchaMiddleware.mjs'
 import { RateLimiter } from '../../infrastructure/RateLimiter.mjs'
 import RateLimiterMiddleware from '../Security/RateLimiterMiddleware.mjs'
@@ -11,6 +12,8 @@ const rateLimiter = new RateLimiter('password_reset_rate_limit', {
 
 export default {
   apply(webRouter) {
+    // Local accounts change passwords in Settings without email tokens.
+    if (localAccounts) return
     const rateLimit = RateLimiterMiddleware.rateLimit(rateLimiter, {
       ipOnly: true,
     })

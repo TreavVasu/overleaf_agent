@@ -48,6 +48,7 @@ import EditorTabsSetting from '../components/editor-settings/editor-tabs-setting
 import FloatingMenuSetting from '../components/editor-settings/floating-menu-setting'
 import useEventListener from '@/shared/hooks/use-event-listener'
 import OptimizeCompileSetting from '../components/compiler-settings/optimize-compile-setting'
+import ApiKeySettings from '@/features/agent/api-key-settings'
 
 const [referenceSearchSettingModule] = importOverleafModules(
   'referenceSearchSetting'
@@ -86,7 +87,7 @@ export const SettingsModalProvider: FC<React.PropsWithChildren> = ({
   children,
 }) => {
   const { t } = useTranslation()
-  const { isOverleaf } = getMeta('ol-ExposedSettings')
+  const { isOverleaf, localApiKeys } = getMeta('ol-ExposedSettings')
   const { overallTheme, floatingMenu } = useProjectSettingsContext()
   const [settingToFocus, setSettingToFocus] = useState<string | undefined>(
     undefined
@@ -254,7 +255,7 @@ export const SettingsModalProvider: FC<React.PropsWithChildren> = ({
               },
               {
                 key: 'write-and-cite-settings',
-                component: <ReferenceSearchSetting />,
+                component: ReferenceSearchSetting && <ReferenceSearchSetting />,
                 hidden: !ReferenceSearchSetting,
               },
             ],
@@ -318,6 +319,18 @@ export const SettingsModalProvider: FC<React.PropsWithChildren> = ({
       },
 
       {
+        key: 'api-keys',
+        title: 'API keys',
+        icon: 'password',
+        hidden: !localApiKeys,
+        sections: [
+          {
+            key: 'api-keys',
+            settings: [{ key: 'apiKeys', component: <ApiKeySettingsTab /> }],
+          },
+        ],
+      },
+      {
         key: 'account_settings',
         title: t('account_settings'),
         icon: 'settings',
@@ -336,6 +349,7 @@ export const SettingsModalProvider: FC<React.PropsWithChildren> = ({
       overallTheme,
       hasEmailNotifications,
       isOverleaf,
+      localApiKeys,
       editorTabExtraSections,
       spellcheckExtraSections,
       hasToolbarMigration,
@@ -392,6 +406,11 @@ export const SettingsModalProvider: FC<React.PropsWithChildren> = ({
       {children}
     </SettingsModalContext.Provider>
   )
+}
+
+function ApiKeySettingsTab() {
+  const { activeTab } = useSettingsModalContext()
+  return activeTab === 'api-keys' ? <ApiKeySettings /> : null
 }
 
 export const useSettingsModalContext = () => {

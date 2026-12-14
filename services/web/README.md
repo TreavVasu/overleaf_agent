@@ -10,94 +10,11 @@ The rest of the Overleaf stack, along with information about contributing can be
 
 ### Running the app
 
-The app runs natively using yarn and Node on the local system:
+Follow the [local setup](../../README.md#running-locally) from the repository root. The development server serves the editor at <http://127.0.0.1:3808>, forwards Socket.IO to port 3026 and forwards other web requests to port 3000. The launcher also starts storage, history and the compiler.
 
-```
-$ yarn install
-$ yarn run start
-```
+### Running tests
 
-### Running Tests
-
-To run all tests run:
-
-```
-make test
-```
-
-To run both unit and acceptance tests for a module run:
-
-```
-make test_module MODULE=saas-authentication
-```
-
-### Unit Tests
-
-The test suites run in Docker.
-
-Unit tests can be run in the `test_unit` container defined in `docker-compose.tests.yml`.
-
-The makefile contains a short cut to run these:
-
-```
-make test_unit
-```
-
-During development it is often useful to only run a subset of tests, which can be configured with arguments to the mocha CLI:
-
-```
-make test_unit TEST_NAME_PATTERN='AuthorizationManager'
-```
-
-To run only the unit tests for a single module do:
-
-```
-make test_unit_module MODULE=saas-authentication
-```
-
-Module tests can also use a TEST_NAME_PATTERN argument:
-
-```
-make test_unit_module MODULE=saas-authentication TEST_NAME_PATTERN=SSO
-```
-
-### Acceptance Tests
-
-Acceptance tests are run against a live service, which runs in the `acceptance_test` container defined in `docker-compose.tests.yml`.
-
-To run the tests out-of-the-box, the makefile defines:
-
-```
-make test_acceptance
-```
-
-However, during development it is often useful to leave the service running for rapid iteration on the acceptance tests. This can be done with:
-
-```
-make test_acceptance_app_start_service
-make test_acceptance_app_run # Run as many times as needed during development
-make test_acceptance_app_stop_service
-```
-
-`make test_acceptance` just runs these three commands in sequence and then runs `make test_acceptance_modules` which performs the tests for each module in the `modules` directory. (Note that there is not currently an equivalent to the `-start` / `-run` x _n_ / `-stop` series for modules.)
-
-During development it is often useful to only run a subset of tests, which can be configured with arguments to the mocha CLI:
-
-```
-make test_acceptance_run TEST_NAME_PATTERN='AuthorizationManager'
-```
-
-To run only the acceptance tests for a single module do:
-
-```
-make test_acceptance_module MODULE=saas-authentication
-```
-
-Module tests can also use a TEST_NAME_PATTERN argument:
-
-```
-make test_acceptance_module MODULE=saas-authentication TEST_NAME_PATTERN=SSO
-```
+From the repository root, run `npm run local:test` for the local storage tests or `npm run local:smoke` for the browser workflow. From this directory, run `corepack yarn run test:unit` for web unit tests.
 
 ## Routes
 

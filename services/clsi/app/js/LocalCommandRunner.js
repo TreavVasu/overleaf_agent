@@ -73,7 +73,7 @@ export default CommandRunner = {
 
     proc.on('error', function (err) {
       killedPids.delete(proc.pid)
-      logger.err(
+      logger.error(
         { err, projectId, command, directory },
         'error running command'
       )

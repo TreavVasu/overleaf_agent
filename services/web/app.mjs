@@ -14,6 +14,7 @@ import Serializers from './app/src/infrastructure/LoggerSerializers.mjs'
 import Server from './app/src/infrastructure/Server.mjs'
 import QueueWorkers from './app/src/infrastructure/QueueWorkers.mjs'
 import mongodb from './app/src/infrastructure/mongodb.mjs'
+import { localAccounts } from './app/src/Features/Authentication/LocalAccounts.mjs'
 import mongoose from './app/src/infrastructure/Mongoose.mjs'
 import { triggerGracefulShutdown } from './app/src/infrastructure/GracefulShutdown.mjs'
 import FileWriter from './app/src/infrastructure/FileWriter.mjs'
@@ -102,6 +103,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
 
   PlansLocator.ensurePlansAreSetupCorrectly()
+
+  if (localAccounts) {
+    await localAccounts.migrate(mongodb.db.users)
+  }
 
   Server.server.listen(port, host, function () {
     logger.debug(`web starting up, listening on ${host}:${port}`)

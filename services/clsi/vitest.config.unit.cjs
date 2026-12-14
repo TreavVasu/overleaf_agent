@@ -17,6 +17,7 @@ if (process.env.CI) {
 }
 module.exports = defineConfig({
   test: {
+    env: { REQ_VALIDATION_MODE: 'enforce' },
     include: ['test/unit/js/**/*.test.{js,ts}'],
     setupFiles: ['./test/unit/setup.js'],
     isolate: false,

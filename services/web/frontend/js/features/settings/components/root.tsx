@@ -1,4 +1,5 @@
 import SecuritySection from '@/features/settings/components/security-section'
+import ApiKeySettings from '@/features/agent/api-key-settings'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import getMeta from '../../../utils/meta'
@@ -45,7 +46,8 @@ function SettingsPageRoot() {
 
 function SettingsPageContent() {
   const { t } = useTranslation()
-  const { isOverleaf, labsEnabled } = getMeta('ol-ExposedSettings')
+  const { isOverleaf, labsEnabled, localApiKeys } =
+    getMeta('ol-ExposedSettings')
   const inNotificationsSplitTest = isSplitTestEnabled('email-notifications')
   return (
     <UserProvider>
@@ -66,6 +68,12 @@ function SettingsPageContent() {
             </OLCol>
           </OLRow>
           <hr />
+          {localApiKeys && (
+            <>
+              <ApiKeySettings />
+              <hr />
+            </>
+          )}
           <SecuritySection />
           <SSOProvider>
             <LinkingSection />

@@ -1,0 +1,56 @@
+diff --git a/dist/valkey-server.js b/dist/valkey-server.js
+--- a/dist/valkey-server.js
++++ b/dist/valkey-server.js
+@@ -12,6 +12,7 @@
+ // state is shared across every process that dials the port.
+ import net from 'node:net';
++import { once } from 'node:events';
+ import fs from 'node:fs';
+ import { WASI } from 'node:wasi';
+ import { fileURLToPath } from 'node:url';
+ const HOST_FD_BASE = 4096; // must match src/wasi/host.h
+@@ -87,7 +88,7 @@
+                     this.scheduleStep();
+                 });
+                 server.on('error', (e) => console.error('[valkey-wasm] listen error:', e.message));
+-                server.listen(port || this.port, this.host);
++                server.listen(this.port === 0 ? 0 : port || this.port, this.host);
+                 rec.server = server;
+                 this.listeners.set(fd, rec);
+                 return 0;
+@@ -191,7 +192,10 @@
+     /** Boot the wasm instance and start listening. Resolves once the server is live. */
+     async start() {
+         const bytes = fs.readFileSync(this.wasmPath);
+-        const wasi = new WASI({ version: 'preview1', args: ['valkey-server'], env: {}, preopens: {} });
++        // The WASM boot banner reports a virtual port and date. Keep stderr.
++        if (this.port === 0 && !process.env.VALKEY_DEBUG)
++            this.logFd = fs.openSync('/dev/null', 'w');
++        const wasi = new WASI({ version: 'preview1', args: ['valkey-server'], env: {}, preopens: {}, stdout: this.logFd ?? 1 });
+         const module = await WebAssembly.compile(bytes);
+         const imports = {
+             wasi_snapshot_preview1: wasi.wasiImport,
+@@ -204,7 +208,12 @@
+         };
+         this.instance = (await WebAssembly.instantiate(module, imports));
+         wasi.initialize(this.instance); // reactor: runs _initialize (ctors)
+-        this.instance.exports.rk_boot(this.port); // full Valkey init, returns (no aeMain)
++        // Valkey interprets 0 as disabling TCP. Let Node allocate the real
++        // port and wait for it before a client can restore any stored data.
++        this.instance.exports.rk_boot(this.port || 6379);
++        const { server } = this.listeners.values().next().value;
++        await once(server, 'listening');
++        this.port = server.address().port;
+         // Periodic pass for serverCron / client + blocked-client timeouts.
+         let hzMs = 100;
+         try {
+@@ -235,5 +244,9 @@
+         }
+         this.listeners.clear();
+         this.socks.clear();
++        if (this.logFd !== undefined) {
++            fs.closeSync(this.logFd);
++            this.logFd = undefined;
++        }
+     }
+ }

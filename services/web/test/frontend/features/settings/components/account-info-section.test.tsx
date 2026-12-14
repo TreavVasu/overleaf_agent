@@ -29,6 +29,7 @@ describe('<AccountInfoSection />', function () {
   })
 
   afterEach(function () {
+    window.metaAttributesCache.delete('ol-localUsername')
     fetchMock.removeRoutes().clearHistory()
   })
 
@@ -58,6 +59,18 @@ describe('<AccountInfoSection />', function () {
       first_name: 'John',
       last_name: 'Watson',
     })
+  })
+
+  it('allows a local username without an email address', function () {
+    window.metaAttributesCache.set('ol-localUsername', 'sherlock')
+    const updateMock = fetchMock.post('/user/settings', 200)
+    renderSectionWithUserProvider()
+    const input = screen.getByLabelText('Username or email') as HTMLInputElement
+    expect(input.value).to.equal('sherlock')
+    fireEvent.change(input, { target: { value: 'watson' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Update account info' }))
+    const sent = updateMock.callHistory.calls().at(-1)?.options.body as string
+    expect(JSON.parse(sent).email).to.equal('watson')
   })
 
   it('disables button on invalid email', async function () {

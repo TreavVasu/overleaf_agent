@@ -5,6 +5,7 @@ import { User } from '../../models/User.mjs'
 import logger from '@overleaf/logger'
 import metrics from '@overleaf/metrics'
 import AuthenticationManager from '../Authentication/AuthenticationManager.mjs'
+import { localAccounts, loginEmail } from '../Authentication/LocalAccounts.mjs'
 import SessionManager from '../Authentication/SessionManager.mjs'
 import Features from '../../infrastructure/Features.mjs'
 import { z, zz, parseReq } from '../../infrastructure/Validation.mjs'
@@ -529,9 +530,15 @@ async function updateUserSettings(req, res, next) {
   if (body.papers != null) {
     user.ace.papers = { ...user.ace.papers, ...body.papers }
   }
+  let newEmail = body.email?.trim().toLowerCase()
+  if (localAccounts && newEmail !== undefined) {
+    newEmail = loginEmail(newEmail)
+    if (!newEmail || AuthenticationManager.validateEmail(newEmail)) {
+      return HttpErrorHandler.badRequest(req, res, 'Invalid username or email.')
+    }
+  }
   await user.save()
 
-  const newEmail = body.email?.trim().toLowerCase()
   if (
     newEmail == null ||
     newEmail === user.email ||

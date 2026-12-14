@@ -481,7 +481,7 @@ describe('AuthenticationManager', function () {
           ctx.user.hashedPassword = ctx.hashedPassword = 'asdfjadflasdf'
           ctx.bcrypt.compare = sinon.stub().resolves(true)
           ctx.bcrypt.getRounds = sinon.stub().returns(1)
-          ctx.AuthenticationManager.promises._setUserPasswordInMongo = sinon
+          ctx.AuthenticationManager.promises._storePassword = sinon
             .stub()
             .resolves()
           ;({ user: ctx.result } =
@@ -512,7 +512,7 @@ describe('AuthenticationManager', function () {
         })
 
         it('should set the users password (with a higher number of rounds)', function (ctx) {
-          ctx.AuthenticationManager.promises._setUserPasswordInMongo
+          ctx.AuthenticationManager.promises._storePassword
             .calledWith(ctx.user, ctx.unencryptedPassword)
             .should.equal(true)
         })

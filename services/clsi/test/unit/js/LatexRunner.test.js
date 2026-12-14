@@ -95,6 +95,7 @@ describe('LatexRunner', () => {
           [
             'latexmk',
             '-cd',
+            '-gt',
             '-jobname=output',
             '-auxdir=$COMPILE_DIR',
             '-outdir=$COMPILE_DIR',
@@ -154,6 +155,7 @@ describe('LatexRunner', () => {
         ctx.CommandRunner.run.should.have.been.calledWith(ctx.project_id, [
           'latexmk',
           '-cd',
+          '-gt',
           '-jobname=output',
           '-auxdir=$COMPILE_DIR',
           '-outdir=$COMPILE_DIR',
@@ -244,6 +246,7 @@ describe('LatexRunner', () => {
         ctx.CommandRunner.run.should.have.been.calledWith(ctx.project_id, [
           'latexmk',
           '-cd',
+          '-gt',
           '-jobname=output',
           '-auxdir=$COMPILE_DIR',
           '-outdir=$COMPILE_DIR',

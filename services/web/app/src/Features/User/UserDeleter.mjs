@@ -2,6 +2,7 @@ import { callbackify } from 'node:util'
 import logger from '@overleaf/logger'
 import Settings from '@overleaf/settings'
 import { User } from '../../models/User.mjs'
+import { localAccounts } from '../Authentication/LocalAccounts.mjs'
 import { DeletedUser } from '../../models/DeletedUser.mjs'
 import { UserAuditLogEntry } from '../../models/UserAuditLogEntry.mjs'
 import ProjectDeleter from '../Project/ProjectDeleter.mjs'
@@ -88,6 +89,7 @@ async function deleteMongoUser(userId) {
   }
 
   await User.deleteOne({ _id: userId }).exec()
+  localAccounts?.remove(userId)
 }
 
 async function expireDeletedUser(userId) {

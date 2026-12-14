@@ -27,6 +27,7 @@ import CookieBanner from '@/shared/components/cookie-banner'
 import NoProjects from '@/features/project-list/components/no-projects'
 import { useActiveOverallTheme } from '@/shared/hooks/use-active-overall-theme'
 import { useFeatureFlag } from '@/shared/context/split-test-context'
+import UserContexts from '@/features/agent/user-contexts'
 
 export function ProjectListDsNav() {
   const navbarProps = getMeta('ol-navbar')
@@ -175,6 +176,7 @@ export function ProjectListDsNav() {
                     </div>
                   </div>
                 )}
+                {!showTrashHeader && <UserContexts />}
               </main>
             </div>
             <Footer {...footerProps} />

@@ -7,6 +7,66 @@ const MODULE_PATH = path.join(
 )
 
 describe('OutputController', () => {
+  describe('serveOutputFile', () => {
+    beforeEach(async ctx => {
+      ctx.params = {
+        project_id: '123456789012345678901234',
+        user_id: '012345678901234567890123',
+        build_id: 'abcd-1234',
+        0: 'output.pdf',
+      }
+      ctx.res = {
+        sendFile: sinon.stub(),
+        sendStatus: sinon.stub(),
+        setHeader: sinon.stub(),
+      }
+      ctx.getContentDir = sinon.stub().returns('/output/project-user')
+      vi.doMock('../../../app/js/OutputFileArchiveManager', () => ({
+        default: { getContentDir: ctx.getContentDir },
+      }))
+      ctx.OutputController = (await import(MODULE_PATH)).default
+    })
+
+    it('serves files inside the selected build directory', ctx => {
+      ctx.OutputController.serveOutputFile({ params: ctx.params }, ctx.res)
+      sinon.assert.calledWithExactly(
+        ctx.getContentDir,
+        ctx.params.project_id,
+        ctx.params.user_id
+      )
+      sinon.assert.calledWithExactly(ctx.res.sendFile, 'output.pdf', {
+        root: '/output/project-user/generated-files/abcd-1234',
+        dotfiles: 'deny',
+      })
+      sinon.assert.calledWith(
+        ctx.res.setHeader,
+        'X-Content-Type-Options',
+        'nosniff'
+      )
+      sinon.assert.calledWith(
+        ctx.res.setHeader,
+        'Content-Security-Policy',
+        "default-src 'none'; sandbox"
+      )
+    })
+
+    it('rejects invalid identifiers, absolute paths and traversal', ctx => {
+      for (const invalid of [
+        { project_id: '..' },
+        { user_id: '../user' },
+        { build_id: '../output' },
+        { 0: '/private' },
+        { 0: 'dir/../../other.pdf' },
+      ]) {
+        ctx.res.sendStatus.resetHistory()
+        const params = { ...ctx.params, ...invalid }
+        ctx.OutputController.serveOutputFile({ params }, ctx.res)
+        sinon.assert.calledWithExactly(ctx.res.sendStatus, 400)
+      }
+      sinon.assert.notCalled(ctx.res.sendFile)
+    })
+  })
+
   describe('createOutputZip', () => {
     beforeEach(async ctx => {
       ctx.archive = {}

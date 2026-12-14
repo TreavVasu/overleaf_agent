@@ -1,12 +1,27 @@
 import logger from '@overleaf/logger'
 
 import LaunchpadController from './LaunchpadController.mjs'
+import { localAccounts } from '../../../../app/src/Features/Authentication/LocalAccounts.mjs'
+import LocalRegistration from '../../../../app/src/Features/User/LocalRegistration.mjs'
 import AuthenticationController from '../../../../app/src/Features/Authentication/AuthenticationController.mjs'
 import AuthorizationMiddleware from '../../../../app/src/Features/Authorization/AuthorizationMiddleware.mjs'
 
 export default {
   apply(webRouter) {
     logger.debug({}, 'Init launchpad router')
+
+    if (localAccounts) {
+      webRouter.get('/launchpad', LocalRegistration.launchpad)
+      webRouter.post(
+        '/launchpad/register_admin',
+        LocalRegistration.registerAdmin
+      )
+      AuthenticationController.addEndpointToLoginWhitelist('/launchpad')
+      AuthenticationController.addEndpointToLoginWhitelist(
+        '/launchpad/register_admin'
+      )
+      return
+    }
 
     webRouter.get('/launchpad', LaunchpadController.launchpadPage)
     webRouter.post(
